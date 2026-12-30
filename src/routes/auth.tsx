@@ -1,0 +1,237 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { GraduationCap } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
+import deskFemale from "@/assets/desk-female.webp";
+import deskMale from "@/assets/desk-male.webp";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/auth")({
+  head: () => ({
+    meta: [
+      { title: "Sign in — Study Arena" },
+      { name: "description", content: "Sign in or create your student profile to take a desk in Study Arena." },
+      { property: "og:title", content: "Sign in — Study Arena" },
+      { property: "og:description", content: "Sign in or create your student profile to take a desk in Study Arena." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: AuthPage,
+});
+
+type Mode = "signin" | "signup" | "forgot";
+type Avatar = "male" | "female";
+
+const AVATARS: { value: Avatar; label: string; src: string }[] = [
+  { value: "female", label: "Female student", src: deskFemale },
+  { value: "male", label: "Male student", src: deskMale },
+];
+
+function AuthPage() {
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<Mode>("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [avatar, setAvatar] = useState<Avatar>("female");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) void navigate({ to: "/room", replace: true });
+    });
+  }, [navigate]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (mode === "signin") {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+        await navigate({ to: "/room", replace: true });
+      } else if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: window.location.origin,
+            data: { display_name: displayName.trim(), subject: subject.trim(), avatar },
+          },
+        });
+        if (error) throw error;
+        if (data.session) await navigate({ to: "/room", replace: true });
+        else setNotice("Almost there — check your email and click the link to confirm your account.");
+      } else {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (error) throw error;
+        setNotice("If that email has an account, a reset link is on its way.");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const title = mode === "signin" ? "Welcome back" : mode === "signup" ? "Join the room" : "Reset your password";
+
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-secondary px-4 py-8">
+      <div className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-badge sm:p-8">
+        <Link to="/" className="flex items-center justify-center gap-2 text-primary">
+          <GraduationCap className="size-7" />
+          <span className="font-display text-xl font-semibold text-foreground">Study Arena</span>
+        </Link>
+        <h1 className="mt-4 text-center text-3xl font-semibold">{title}</h1>
+
+        {mode !== "forgot" && (
+          <div className="mt-5 grid grid-cols-2 rounded-full bg-muted p-1 text-sm font-bold" role="tablist">
+            {(["signin", "signup"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => {
+                  setMode(m);
+                  setNotice(null);
+                }}
+                className={cn(
+                  "cursor-pointer rounded-full py-2 transition-colors",
+                  mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m === "signin" ? "Sign in" : "Sign up"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={submit} className="mt-5 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          {mode !== "forgot" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          )}
+
+          {mode === "signup" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="displayName">Display name</Label>
+                <Input
+                  id="displayName"
+                  required
+                  maxLength={40}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="How friends see you"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="studySubject">Study subject or goal</Label>
+                <Input
+                  id="studySubject"
+                  required
+                  maxLength={60}
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g. GIT Module, Anatomy"
+                />
+              </div>
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm leading-none font-medium">Your avatar</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {AVATARS.map((a) => (
+                    <button
+                      key={a.value}
+                      type="button"
+                      aria-pressed={avatar === a.value}
+                      onClick={() => setAvatar(a.value)}
+                      className={cn(
+                        "cursor-pointer overflow-hidden rounded-2xl border-2 bg-secondary p-2 text-sm font-bold transition-colors",
+                        avatar === a.value ? "border-primary bg-accent" : "border-transparent hover:border-border",
+                      )}
+                    >
+                      <img src={a.src} alt="" width={560} height={560} className="mx-auto aspect-square w-full max-w-28 object-contain" />
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
+
+          {notice && (
+            <p role="status" className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground">
+              {notice}
+            </p>
+          )}
+
+          <Button type="submit" size="lg" disabled={busy} className="w-full rounded-full">
+            {busy
+              ? "One moment…"
+              : mode === "signin"
+                ? "Sign in"
+                : mode === "signup"
+                  ? "Create my profile"
+                  : "Send reset link"}
+          </Button>
+        </form>
+
+        <p className="mt-4 text-center text-sm">
+          {mode === "forgot" ? (
+            <button type="button" onClick={() => setMode("signin")} className="cursor-pointer font-bold text-primary hover:underline">
+              Back to sign in
+            </button>
+          ) : (
+            mode === "signin" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("forgot");
+                  setNotice(null);
+                }}
+                className="cursor-pointer font-bold text-primary hover:underline"
+              >
+                Forgot your password?
+              </button>
+            )
+          )}
+        </p>
+      </div>
+    </main>
+  );
+}

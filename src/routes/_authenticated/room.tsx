@@ -1,0 +1,232 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { GraduationCap, LogOut } from "lucide-react";
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
+
+import { FocusWarning } from "@/components/room/FocusWarning";
+import { RoomScene } from "@/components/room/RoomScene";
+import { SubjectDialog } from "@/components/room/SubjectDialog";
+import { Toolbar } from "@/components/room/Toolbar";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useFocusLock } from "@/hooks/use-focus-lock";
+import { profileQueryOptions, roomQueryOptions, useNow, useRoomPulse, useRoomRealtime } from "@/hooks/use-room";
+import { supabase } from "@/integrations/supabase/client";
+import { getAudio, setAmbient, type Ambient } from "@/lib/sounds";
+import { elapsedSeconds, formatDuration } from "@/lib/study";
+
+export const Route = createFileRoute("/_authenticated/room")({
+  head: () => ({
+    meta: [
+      { title: "The Study Room — Study Arena" },
+      { name: "description", content: "Pick a desk, start your timer and study alongside your friends in real time." },
+      { property: "og:title", content: "The Study Room — Study Arena" },
+      { property: "og:description", content: "Pick a desk, start your timer and study alongside your friends in real time." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  loader: async ({ context }) => {
+    await Promise.all([
+      context.queryClient.ensureQueryData(roomQueryOptions),
+      context.queryClient.ensureQueryData(profileQueryOptions(context.user.id)),
+    ]);
+  },
+  component: RoomPage,
+  errorComponent: RoomError,
+  notFoundComponent: () => <p className="p-8 text-center">This room doesn't exist.</p>,
+});
+
+function RoomError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter();
+  console.error(error);
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+      <h1 className="text-2xl font-semibold">The study room didn't open</h1>
+      <p className="text-sm text-muted-foreground">Check your connection and try again.</p>
+      <Button
+        onClick={() => {
+          void router.invalidate();
+          reset();
+        }}
+      >
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+const AMBIENT_ORDER: Ambient[] = ["off", "rain", "lofi"];
+
+function RoomPage() {
+  const { user } = Route.useRouteContext();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { data: room } = useSuspenseQuery(roomQueryOptions);
+  const { data: me } = useSuspenseQuery(profileQueryOptions(user.id));
+  useRoomRealtime();
+  const offset = useRoomPulse();
+  const now = useNow() + offset;
+
+  const [pendingSeat, setPendingSeat] = useState<number | null>(null);
+  const [subjectOpen, setSubjectOpen] = useState(false);
+  const [ambient, setAmbientState] = useState<Ambient>("off");
+  const [kicked, setKicked] = useState<string | null>(null);
+
+  const mySeat = room.seats.find((s) => s.user_id === user.id) ?? null;
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["room"] }),
+      queryClient.invalidateQueries({ queryKey: ["profile"] }),
+    ]);
+  }, [queryClient]);
+
+  const sit = useMutation({
+    mutationFn: async (seatNumber: number) => {
+      const { error } = await supabase.rpc("take_seat", { p_seat: seatNumber });
+      if (error) throw error;
+    },
+    onMutate: (seatNumber) => setPendingSeat(seatNumber),
+    onError: (error) => toast.error(error.message || "Couldn't take that desk"),
+    onSettled: async () => {
+      await refresh();
+      setPendingSeat(null);
+    },
+  });
+
+  const leave = useMutation({
+    // endedAt: when the session should be counted up to (server clock); omitted = right now.
+    mutationFn: async (endedAt?: string) => {
+      const { error } = await supabase.rpc("leave_seat", endedAt ? { p_ended_at: endedAt } : {});
+      if (error) throw error;
+    },
+    onError: (error) => toast.error(error.message || "Couldn't leave the desk"),
+    onSettled: refresh,
+  });
+
+  const saveSubject = useMutation({
+    mutationFn: async (subject: string) => {
+      const { error } = await supabase.from("profiles").update({ subject }).eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setSubjectOpen(false);
+      toast.success("Subject updated");
+    },
+    onError: (error) => toast.error(error.message || "Couldn't save the subject"),
+    onSettled: refresh,
+  });
+
+  const handleSit = (seatNumber: number) => {
+    getAudio(); // unlock sound on this tap so the focus alarm can play later
+    sit.mutate(seatNumber);
+  };
+
+  const handleLeave = () => {
+    if (!mySeat) return;
+    const studied = formatDuration(elapsedSeconds(mySeat.started_at, now));
+    leave.mutate(undefined, { onSuccess: () => toast.success(`Break time! ${studied} added to your total.`) });
+  };
+
+  const secondsLeft = useFocusLock(
+    mySeat !== null,
+    (deadlineMs) => {
+      if (!mySeat) return;
+      const endedAtMs = deadlineMs + offset;
+      const studied = formatDuration(elapsedSeconds(mySeat.started_at, endedAtMs));
+      leave.mutate(new Date(endedAtMs).toISOString(), { onSuccess: () => setKicked(studied) });
+    },
+    () => toast("Welcome back — stay focused!"),
+  );
+
+  const cycleAmbient = () => {
+    const next = AMBIENT_ORDER[(AMBIENT_ORDER.indexOf(ambient) + 1) % AMBIENT_ORDER.length] ?? "off";
+    setAmbient(next);
+    setAmbientState(next);
+  };
+
+  const signOut = async () => {
+    setAmbient("off");
+    if (mySeat) await supabase.rpc("leave_seat");
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    void navigate({ to: "/auth", replace: true });
+  };
+
+  return (
+    <div className="flex h-dvh flex-col bg-espresso">
+      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-espresso px-3 py-2 text-espresso-foreground sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <GraduationCap className="size-6 shrink-0 text-glow" />
+          <h1 className="truncate text-lg font-semibold">Study Arena</h1>
+        </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 text-right leading-tight">
+            <p className="truncate text-sm font-bold">{me?.display_name ?? user.email}</p>
+            <p className="truncate font-mono text-[11px] text-espresso-foreground/70 tabular-nums">
+              Total{" "}
+              {formatDuration((me?.total_seconds ?? 0) + (mySeat ? elapsedSeconds(mySeat.started_at, now) : 0))}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void signOut()}
+            aria-label="Sign out"
+            className="shrink-0 text-espresso-foreground hover:bg-espresso-foreground/15 hover:text-espresso-foreground"
+          >
+            <LogOut />
+          </Button>
+        </div>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <RoomScene
+          seats={room.seats}
+          profiles={room.profiles}
+          currentUserId={user.id}
+          now={now}
+          pendingSeat={pendingSeat}
+          onSit={handleSit}
+        />
+      </main>
+
+      <Toolbar
+        seated={mySeat !== null}
+        leaving={leave.isPending}
+        ambient={ambient}
+        onLeave={handleLeave}
+        onChangeSubject={() => setSubjectOpen(true)}
+        onCycleAmbient={cycleAmbient}
+      />
+
+      <SubjectDialog
+        open={subjectOpen}
+        current={me?.subject ?? ""}
+        saving={saveSubject.isPending}
+        onOpenChange={setSubjectOpen}
+        onSave={(subject) => saveSubject.mutate(subject)}
+      />
+
+      {secondsLeft !== null && <FocusWarning secondsLeft={secondsLeft} />}
+
+      <Dialog open={kicked !== null} onOpenChange={(open) => !open && setKicked(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>You lost your seat</DialogTitle>
+            <DialogDescription>
+              You were away for more than 10 seconds, so your timer stopped and your desk was freed. Your session of{" "}
+              <span className="font-mono font-bold text-foreground">{kicked}</span> was saved to your total.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setKicked(null)}>Back to the room</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The room lives at `/room` under `src/routes/_authenticated/`; `/` is the public landing page and `/auth` the sign-in page. Why: one gated subtree, no duplicate `/`.
+- Seats, session logging and study totals change only through the database functions `take_seat`, `leave_seat`, `seat_heartbeat` and `reap_stale_seats`; the browser never writes `seats`, `study_sessions` or `profiles.total_seconds` directly. Why: timers use the server clock and totals cannot be edited by a student.
+- Study rules (timer format, leaderboard ranking, focus-lock grace period) are pure functions in `src/lib/study.ts` and `src/lib/focus-lock.ts`, tested in `src/test/study-rules.test.ts`. Why: the rules stay checkable without a browser.
+- Sounds are synthesised with Web Audio in `src/lib/sounds.ts`; no audio files. Why: nothing to download, and the alarm is scheduled ahead so it plays in a hidden tab.
+- `src/components/room/RoomScene.tsx` is presentational (props in, no data fetching); data and realtime live in `src/hooks/use-room.ts`.
