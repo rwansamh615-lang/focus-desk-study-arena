@@ -66,7 +66,7 @@ export function startAlarm(seconds: number): () => void {
   };
 }
 
-export type Ambient = "off" | "rain" | "lofi";
+export type Ambient = "off" | "rain" | "library" | "lofi";
 
 function fadeOutAndDisconnect(ac: AudioContext, master: GainNode) {
   master.gain.cancelScheduledValues(ac.currentTime);
@@ -122,6 +122,54 @@ const CHORDS: number[][] = [
   [50, 53, 57, 60], // Dm7
   [48, 52, 55, 59], // Cmaj7
 ];
+
+// A quiet library: soft pink-ish page-turn shuffles over a warm low room tone.
+function startLibrary(ac: AudioContext): () => void {
+  const master = ac.createGain();
+  master.gain.setValueAtTime(0, ac.currentTime);
+  master.gain.linearRampToValueAtTime(1, ac.currentTime + 1.2);
+  master.connect(ac.destination);
+
+  const tone = ac.createBufferSource();
+  tone.buffer = noiseBuffer(ac, 6, true);
+  tone.loop = true;
+  const toneLp = ac.createBiquadFilter();
+  toneLp.type = "lowpass";
+  toneLp.frequency.value = 320;
+  const toneGain = ac.createGain();
+  toneGain.gain.value = 0.4;
+  tone.connect(toneLp).connect(toneGain).connect(master);
+  tone.start();
+
+  const shuffle = noiseBuffer(ac, 1, false);
+  const pageTurn = () => {
+    const src = ac.createBufferSource();
+    src.buffer = shuffle;
+    src.playbackRate.value = 0.7 + Math.random() * 0.3;
+    const bp = ac.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 2200 + Math.random() * 1200;
+    bp.Q.value = 0.8;
+    const g = ac.createGain();
+    const at = ac.currentTime + 0.01;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.05 + Math.random() * 0.03, at + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+    src.connect(bp).connect(g).connect(master);
+    src.start(at);
+    src.stop(at + 0.55);
+  };
+  const pageTimer = window.setInterval(() => {
+    if (Math.random() < 0.55) pageTurn();
+    if (Math.random() < 0.2) window.setTimeout(pageTurn, 180);
+  }, 2600);
+
+  return () => {
+    window.clearInterval(pageTimer);
+    fadeOutAndDisconnect(ac, master);
+    window.setTimeout(() => tone.stop(), 600);
+  };
+}
 
 function startLofi(ac: AudioContext): () => void {
   const master = ac.createGain();
@@ -210,6 +258,30 @@ function startLofi(ac: AudioContext): () => void {
   };
 }
 
+/** Gentle harp-like chime for room-wide notices such as the prayer call. */
+export function playChime(): void {
+  const ac = getAudio();
+  if (!ac) return;
+  const notes: Array<[number, number]> = [
+    [1046.5, 0], // C6
+    [1318.5, 0.18], // E6
+    [1568, 0.36], // G6
+  ];
+  for (const [freq, delay] of notes) {
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const at = ac.currentTime + 0.02 + delay;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(0.18, at + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.4);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(at);
+    osc.stop(at + 1.5);
+  }
+}
+
 let stopAmbient: (() => void) | null = null;
 
 export function setAmbient(mode: Ambient): void {
@@ -218,5 +290,6 @@ export function setAmbient(mode: Ambient): void {
   if (mode === "off") return;
   const ac = getAudio();
   if (!ac) return;
-  stopAmbient = mode === "rain" ? startRain(ac) : startLofi(ac);
+  stopAmbient =
+    mode === "rain" ? startRain(ac) : mode === "library" ? startLibrary(ac) : startLofi(ac);
 }

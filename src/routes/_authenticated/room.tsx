@@ -1,20 +1,41 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useRouter,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 import { GraduationCap, LogOut } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { FocusWarning } from "@/components/room/FocusWarning";
+import { PrayerBanner } from "@/components/room/PrayerBanner";
 import { RoomScene } from "@/components/room/RoomScene";
+import { StatusBubbleDialog } from "@/components/room/StatusBubbleDialog";
 import { SubjectDialog } from "@/components/room/SubjectDialog";
 import { Toolbar } from "@/components/room/Toolbar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useFocusLock } from "@/hooks/use-focus-lock";
-import { profileQueryOptions, roomQueryOptions, useNow, useRoomPulse, useRoomRealtime } from "@/hooks/use-room";
+import { usePrayerAnnouncer } from "@/hooks/use-prayer";
+import {
+  profileQueryOptions,
+  roomQueryOptions,
+  useNow,
+  useRoomPulse,
+  useRoomRealtime,
+} from "@/hooks/use-room";
 import { supabase } from "@/integrations/supabase/client";
 import { arabicError } from "@/lib/messages";
-import { getAudio, setAmbient, type Ambient } from "@/lib/sounds";
+import { getAudio, playChime, setAmbient, type Ambient } from "@/lib/sounds";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/room")({
@@ -23,7 +44,10 @@ export const Route = createFileRoute("/_authenticated/room")({
       { title: "غرفة المذاكرة — Study Arena" },
       { name: "description", content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة." },
       { property: "og:title", content: "غرفة المذاكرة — Study Arena" },
-      { property: "og:description", content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة." },
+      {
+        property: "og:description",
+        content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -73,8 +97,12 @@ function RoomPage() {
 
   const [pendingSeat, setPendingSeat] = useState<number | null>(null);
   const [subjectOpen, setSubjectOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
   const [ambient, setAmbientState] = useState<Ambient>("off");
   const [kicked, setKicked] = useState<string | null>(null);
+  const [prayer, setPrayer] = useState<{ nameAr: string; until: number } | null>(null);
+  const [prayerBreak, setPrayerBreak] = useState(false);
+  const [jumpToSeat, setJumpToSeat] = useState<number | null>(null);
 
   const mySeat = room.seats.find((s) => s.user_id === user.id) ?? null;
   const refresh = useCallback(async () => {
@@ -120,6 +148,22 @@ function RoomPage() {
     onSettled: refresh,
   });
 
+  const saveStatusNote = useMutation({
+    mutationFn: async (note: string | null) => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ status_note: note ?? "" })
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setStatusOpen(false);
+      toast.success("تم تحديث حالتك");
+    },
+    onError: (error) => toast.error(arabicError(error, "تعذّر حفظ الحالة")),
+    onSettled: refresh,
+  });
+
   const handleSit = (seatNumber: number) => {
     getAudio(); // unlock sound on this tap so the focus alarm can play later
     sit.mutate(seatNumber);
@@ -128,7 +172,9 @@ function RoomPage() {
   const handleLeave = () => {
     if (!mySeat) return;
     const studied = formatDuration(elapsedSeconds(mySeat.started_at, now));
-    leave.mutate(undefined, { onSuccess: () => toast.success(`وقت الاستراحة! تمت إضافة ${studied} إلى إجماليك.`) });
+    leave.mutate(undefined, {
+      onSuccess: () => toast.success(`وقت الاستراحة! تمت إضافة ${studied} إلى إجماليك.`),
+    });
   };
 
   const secondsLeft = useFocusLock(
@@ -140,10 +186,30 @@ function RoomPage() {
       leave.mutate(new Date(endedAtMs).toISOString(), { onSuccess: () => setKicked(studied) });
     },
     () => toast("أهلًا بعودتك — حافظ على تركيزك!"),
+    prayerBreak,
   );
 
+  usePrayerAnnouncer((nameAr) => {
+    setPrayer({ nameAr, until: Date.now() + 5 * 60_000 });
+    playChime();
+  });
+
+  // The banner hides itself after 5 minutes, or when dismissed.
+  useEffect(() => {
+    if (prayer === null) return;
+    const timer = window.setTimeout(() => setPrayer(null), Math.max(0, prayer.until - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [prayer]);
+
+  const takePrayerBreak = () => {
+    setPrayerBreak(true);
+    setPrayer(null);
+    window.setTimeout(() => setPrayerBreak(false), 10 * 60_000);
+  };
+
   const cycleAmbient = () => {
-    const next = AMBIENT_ORDER[(AMBIENT_ORDER.indexOf(ambient) + 1) % AMBIENT_ORDER.length] ?? "off";
+    const next =
+      AMBIENT_ORDER[(AMBIENT_ORDER.indexOf(ambient) + 1) % AMBIENT_ORDER.length] ?? "off";
     setAmbient(next);
     setAmbientState(next);
   };
@@ -169,7 +235,9 @@ function RoomPage() {
             <p className="truncate text-sm font-bold">{me?.display_name ?? user.email}</p>
             <p className="truncate font-mono text-[11px] text-espresso-foreground/70 tabular-nums">
               الإجمالي{" "}
-              {formatDuration((me?.total_seconds ?? 0) + (mySeat ? elapsedSeconds(mySeat.started_at, now) : 0))}
+              {formatDuration(
+                (me?.total_seconds ?? 0) + (mySeat ? elapsedSeconds(mySeat.started_at, now) : 0),
+              )}
             </p>
           </div>
           <Button
@@ -184,6 +252,15 @@ function RoomPage() {
         </div>
       </header>
 
+      {prayer !== null && (
+        <PrayerBanner
+          prayerName={prayer.nameAr}
+          minutesLeft={Math.max(1, Math.ceil((prayer.until - Date.now()) / 60_000))}
+          onPrayerBreak={takePrayerBreak}
+          onDismiss={() => setPrayer(null)}
+        />
+      )}
+
       <main className="min-h-0 flex-1 overflow-y-auto">
         <RoomScene
           seats={room.seats}
@@ -192,6 +269,8 @@ function RoomPage() {
           now={now}
           pendingSeat={pendingSeat}
           onSit={handleSit}
+          jumpToSeat={jumpToSeat}
+          onJumpHandled={() => setJumpToSeat(null)}
         />
       </main>
 
@@ -199,8 +278,10 @@ function RoomPage() {
         seated={mySeat !== null}
         leaving={leave.isPending}
         ambient={ambient}
+        hasStatusNote={(me?.status_note ?? "").trim().length > 0}
         onLeave={handleLeave}
         onChangeSubject={() => setSubjectOpen(true)}
+        onEditStatus={() => setStatusOpen(true)}
         onCycleAmbient={cycleAmbient}
       />
 
@@ -210,6 +291,14 @@ function RoomPage() {
         saving={saveSubject.isPending}
         onOpenChange={setSubjectOpen}
         onSave={(subject) => saveSubject.mutate(subject)}
+      />
+
+      <StatusBubbleDialog
+        open={statusOpen}
+        current={me?.status_note ?? ""}
+        saving={saveStatusNote.isPending}
+        onOpenChange={setStatusOpen}
+        onSave={(note) => saveStatusNote.mutate(note)}
       />
 
       {secondsLeft !== null && <FocusWarning secondsLeft={secondsLeft} />}

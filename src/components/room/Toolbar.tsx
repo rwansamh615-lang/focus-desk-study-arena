@@ -1,4 +1,4 @@
-import { BookOpen, CloudRain, Coffee, Music, VolumeX } from "lucide-react";
+import { BookOpen, CloudRain, Coffee, Library, MessageCircle, Music, VolumeX } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { Ambient } from "@/lib/sounds";
@@ -8,12 +8,26 @@ interface ToolbarProps {
   seated: boolean;
   leaving: boolean;
   ambient: Ambient;
+  hasStatusNote: boolean;
   onLeave: () => void;
   onChangeSubject: () => void;
+  onEditStatus: () => void;
   onCycleAmbient: () => void;
 }
 
-const AMBIENT_LABEL: Record<Ambient, string> = { off: "الصوت مغلق", rain: "مطر", lofi: "لو-فاي" };
+const AMBIENT_LABEL: Record<Ambient, string> = {
+  off: "الصوت مغلق",
+  rain: "مطر",
+  library: "مكتبة هادئة",
+  lofi: "لو-فاي",
+};
+
+const AMBIENT_ICON: Record<Ambient, typeof VolumeX> = {
+  off: VolumeX,
+  rain: CloudRain,
+  library: Library,
+  lofi: Music,
+};
 
 function ToolButton({
   children,
@@ -34,14 +48,23 @@ function ToolButton({
   );
 }
 
-export function Toolbar({ seated, leaving, ambient, onLeave, onChangeSubject, onCycleAmbient }: ToolbarProps) {
-  const AmbientIcon = ambient === "rain" ? CloudRain : ambient === "lofi" ? Music : VolumeX;
+export function Toolbar({
+  seated,
+  leaving,
+  ambient,
+  hasStatusNote,
+  onLeave,
+  onChangeSubject,
+  onEditStatus,
+  onCycleAmbient,
+}: ToolbarProps) {
+  const AmbientIcon = AMBIENT_ICON[ambient];
   return (
     <nav
       aria-label="أدوات الغرفة"
       className="shrink-0 border-t border-espresso-foreground/10 bg-espresso px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-espresso-foreground"
     >
-      <div className="mx-auto grid max-w-2xl grid-cols-3 gap-2">
+      <div className="mx-auto grid max-w-3xl grid-cols-4 gap-2">
         <ToolButton
           onClick={onLeave}
           disabled={!seated || leaving}
@@ -58,8 +81,19 @@ export function Toolbar({ seated, leaving, ambient, onLeave, onChangeSubject, on
           <span className="text-center">تغيير المادة</span>
         </ToolButton>
         <ToolButton
+          onClick={onEditStatus}
+          className={cn(
+            hasStatusNote
+              ? "bg-glow text-espresso hover:bg-glow/90"
+              : "bg-espresso-foreground/10 hover:bg-espresso-foreground/20",
+          )}
+        >
+          <MessageCircle />
+          <span className="text-center">فقاعة الحالة</span>
+        </ToolButton>
+        <ToolButton
           onClick={onCycleAmbient}
-          aria-label={`صوت الخلفية: ${AMBIENT_LABEL[ambient]}. اضغط للتبديل بين الإغلاق والمطر واللو-فاي.`}
+          aria-label={`صوت الخلفية: ${AMBIENT_LABEL[ambient]}. اضغط للتبديل بين الإغلاق والمطر والمكتبة الهادئة واللو-فاي.`}
           aria-pressed={ambient !== "off"}
           className={cn(
             ambient === "off"

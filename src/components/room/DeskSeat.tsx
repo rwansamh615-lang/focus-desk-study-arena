@@ -1,5 +1,5 @@
 import deskEmpty from "@/assets/desk-empty.webp";
-import deskFemale from "@/assets/desk-female.webp";
+import deskFemaleHijab from "@/assets/desk-female-hijab.svg";
 import deskMale from "@/assets/desk-male.webp";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 export interface DeskOccupant {
   name: string;
   subject: string;
+  statusNote: string | null;
   avatar: string;
   startedAt: string;
   isMe: boolean;
@@ -25,12 +26,19 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
   if (occupant) {
     return (
       <div className="flex flex-col items-center" data-testid={`desk-${seatNumber}`}>
+        {occupant.statusNote && (
+          <div className="relative z-10 mb-1 max-w-full">
+            <p className="truncate rounded-full border border-border bg-card px-2.5 py-0.5 text-[10px] font-bold text-card-foreground shadow-badge">
+              {occupant.statusNote}
+            </p>
+          </div>
+        )}
         <div className={cn("relative w-full max-w-[210px] rounded-full", occupant.isMe && "animate-in zoom-in-95")}>
           {occupant.isMe && (
             <div className="absolute inset-x-[12%] bottom-[6%] h-[18%] rounded-[50%] shadow-lamp" aria-hidden />
           )}
           <img
-            src={occupant.avatar === "male" ? deskMale : deskFemale}
+            src={occupant.avatar === "male" ? deskMale : deskFemaleHijab}
             alt={`${occupant.name} على المكتب ${seatNumber}`}
             width={560}
             height={560}

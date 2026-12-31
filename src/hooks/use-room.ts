@@ -8,6 +8,7 @@ export interface RoomProfile {
   display_name: string;
   subject: string;
   avatar: string;
+  status_note: string;
   total_seconds: number;
 }
 
@@ -17,7 +18,7 @@ export interface RoomSeat {
   started_at: string;
 }
 
-const PROFILE_COLUMNS = "id,display_name,subject,avatar,total_seconds";
+const PROFILE_COLUMNS = "id,display_name,subject,avatar,status_note,total_seconds";
 
 async function fetchRoom(): Promise<{ seats: RoomSeat[]; profiles: RoomProfile[] }> {
   const [seatsRes, topRes] = await Promise.all([

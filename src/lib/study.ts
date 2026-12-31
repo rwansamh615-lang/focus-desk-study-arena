@@ -1,5 +1,5 @@
-/** Number of desks in the room; matches the database rule (1–12). */
-export const SEAT_COUNT = 12;
+/** Number of desks in the room; matches the database rule (1–1,000). */
+export const SEAT_COUNT = 1000;
 
 /** Formats a number of seconds as HH:MM:SS. */
 export function formatDuration(totalSeconds: number): string {

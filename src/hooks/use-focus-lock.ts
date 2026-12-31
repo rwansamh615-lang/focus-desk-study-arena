@@ -7,12 +7,15 @@ import { startAlarm } from "@/lib/sounds";
  * While `active` (the student is seated), leaving the tab or window starts a 10 second
  * warning with an alarm. Coming back in time cancels it; otherwise `onExpire` runs once
  * with the moment the grace period ended.
+ * `paused` suppresses the lock entirely (e.g. during a 10 minute prayer break) — it
+ * also cancels a countdown that is already running.
  * Returns the seconds left in the warning, or null when there is none.
  */
 export function useFocusLock(
   active: boolean,
   onExpire: (deadlineMs: number) => void,
   onReturn?: () => void,
+  paused: boolean = false,
 ): number | null {
   const [deadline, setDeadline] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -22,7 +25,7 @@ export function useFocusLock(
   onReturnRef.current = onReturn;
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || paused) return;
     let current: number | null = null;
     let expired = false;
     let timer: number | undefined;
@@ -77,7 +80,7 @@ export function useFocusLock(
       window.removeEventListener("focus", check);
       clear();
     };
-  }, [active]);
+  }, [active, paused]);
 
   return deadline === null ? null : secondsLeft(nowMs, deadline);
 }
