@@ -36,3 +36,4 @@ use the editor.
 - Study rules (timer format, leaderboard ranking, focus-lock grace period) are pure functions in `src/lib/study.ts` and `src/lib/focus-lock.ts`, tested in `src/test/study-rules.test.ts`. Why: the rules stay checkable without a browser.
 - Sounds are synthesised with Web Audio in `src/lib/sounds.ts`; no audio files. Why: nothing to download, and the alarm is scheduled ahead so it plays in a hidden tab.
 - `src/components/room/RoomScene.tsx` is presentational (props in, no data fetching); data and realtime live in `src/hooks/use-room.ts`.
+- The interface is Arabic and right-to-left (`<html lang="ar" dir="rtl">`): write new copy in Arabic, use logical utilities (`start`/`end`, `text-start`) instead of left/right, and pass English service errors through `arabicError` in `src/lib/messages.ts`. Why: one language, no mirrored-layout bugs.

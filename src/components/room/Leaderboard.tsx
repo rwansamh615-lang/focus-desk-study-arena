@@ -6,16 +6,16 @@ export function Leaderboard({ entries, currentUserId }: { entries: BoardEntry[];
   const rows = Array.from({ length: 10 }, (_, i) => entries[i]);
   return (
     <section
-      aria-label="Top 10 leaderboard"
+      aria-label="لوحة أفضل 10"
       className="w-[205px] rounded-xl border-4 border-floor-deep bg-board p-2 font-mono text-board-foreground shadow-badge sm:w-[270px] sm:p-3"
     >
       <header className="mb-1.5 flex items-center justify-between gap-2 border-b border-board-foreground/25 pb-1.5">
-        <h2 className="led-text font-mono text-[11px] font-bold tracking-widest uppercase sm:text-xs">
-          Top 10 · Study hours
+        <h2 className="led-text font-mono text-[11px] font-bold sm:text-xs">
+          أفضل 10 · ساعات المذاكرة
         </h2>
-        <span className="flex shrink-0 items-center gap-1 text-[9px] tracking-wider text-live uppercase">
+        <span className="flex shrink-0 items-center gap-1 text-[10px] text-live">
           <span className="size-1.5 animate-pulse rounded-full bg-live" />
-          Live
+          مباشر
         </span>
       </header>
       <ol className="space-y-px">
@@ -31,9 +31,9 @@ export function Leaderboard({ entries, currentUserId }: { entries: BoardEntry[];
             <span className="text-board-foreground/60 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
             <span className="flex min-w-0 items-center gap-1">
               <span className="truncate">{entry?.name ?? "· · ·"}</span>
-              {entry?.studying && <span className="size-1.5 shrink-0 rounded-full bg-live" title="Studying now" />}
+              {entry?.studying && <span className="size-1.5 shrink-0 rounded-full bg-live" title="يذاكر الآن" />}
             </span>
-            <span className="led-text tabular-nums">{entry ? formatDuration(entry.seconds) : "--:--:--"}</span>
+            <span className="led-text tabular-nums" dir="ltr">{entry ? formatDuration(entry.seconds) : "--:--:--"}</span>
           </li>
         ))}
       </ol>

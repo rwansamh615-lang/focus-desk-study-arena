@@ -9,15 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { arabicError } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Study Arena" },
-      { name: "description", content: "Sign in or create your student profile to take a desk in Study Arena." },
-      { property: "og:title", content: "Sign in — Study Arena" },
-      { property: "og:description", content: "Sign in or create your student profile to take a desk in Study Arena." },
+      { title: "تسجيل الدخول — Study Arena" },
+      { name: "description", content: "سجّل الدخول أو أنشئ ملفك الدراسي لتحجز مكتبًا في Study Arena." },
+      { property: "og:title", content: "تسجيل الدخول — Study Arena" },
+      { property: "og:description", content: "سجّل الدخول أو أنشئ ملفك الدراسي لتحجز مكتبًا في Study Arena." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -29,8 +30,8 @@ type Mode = "signin" | "signup" | "forgot";
 type Avatar = "male" | "female";
 
 const AVATARS: { value: Avatar; label: string; src: string }[] = [
-  { value: "female", label: "Female student", src: deskFemale },
-  { value: "male", label: "Male student", src: deskMale },
+  { value: "female", label: "طالبة", src: deskFemale },
+  { value: "male", label: "طالب", src: deskMale },
 ];
 
 function AuthPage() {
@@ -70,22 +71,22 @@ function AuthPage() {
         });
         if (error) throw error;
         if (data.session) await navigate({ to: "/room", replace: true });
-        else setNotice("Almost there — check your email and click the link to confirm your account.");
+        else setNotice("خطوة أخيرة — افتح بريدك الإلكتروني واضغط على الرابط لتأكيد حسابك.");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
-        setNotice("If that email has an account, a reset link is on its way.");
+        setNotice("إذا كان لهذا البريد حساب، فسيصلك رابط إعادة التعيين قريبًا.");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      toast.error(arabicError(error, "حدث خطأ ما. حاول مرة أخرى."));
     } finally {
       setBusy(false);
     }
   };
 
-  const title = mode === "signin" ? "Welcome back" : mode === "signup" ? "Join the room" : "Reset your password";
+  const title = mode === "signin" ? "أهلًا بعودتك" : mode === "signup" ? "انضم إلى الغرفة" : "إعادة تعيين كلمة المرور";
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-secondary px-4 py-8">
@@ -113,7 +114,7 @@ function AuthPage() {
                   mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {m === "signin" ? "Sign in" : "Sign up"}
+                {m === "signin" ? "تسجيل الدخول" : "حساب جديد"}
               </button>
             ))}
           </div>
@@ -121,10 +122,12 @@ function AuthPage() {
 
         <form onSubmit={submit} className="mt-5 space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">البريد الإلكتروني</Label>
             <Input
               id="email"
               type="email"
+              dir="ltr"
+              className="text-end"
               autoComplete="email"
               required
               value={email}
@@ -134,10 +137,12 @@ function AuthPage() {
 
           {mode !== "forgot" && (
             <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">كلمة المرور</Label>
               <Input
                 id="password"
                 type="password"
+                dir="ltr"
+                className="text-end"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 required
                 minLength={6}
@@ -150,29 +155,29 @@ function AuthPage() {
           {mode === "signup" && (
             <>
               <div className="space-y-1.5">
-                <Label htmlFor="displayName">Display name</Label>
+                <Label htmlFor="displayName">الاسم الظاهر</Label>
                 <Input
                   id="displayName"
                   required
                   maxLength={40}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="How friends see you"
+                  placeholder="الاسم الذي يراه أصدقاؤك"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="studySubject">Study subject or goal</Label>
+                <Label htmlFor="studySubject">المادة أو الهدف الدراسي</Label>
                 <Input
                   id="studySubject"
                   required
                   maxLength={60}
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. GIT Module, Anatomy"
+                  placeholder="مثال: GIT، التشريح"
                 />
               </div>
               <fieldset className="space-y-1.5">
-                <legend className="text-sm leading-none font-medium">Your avatar</legend>
+                <legend className="text-sm leading-none font-medium">شخصيتك</legend>
                 <div className="grid grid-cols-2 gap-3">
                   {AVATARS.map((a) => (
                     <button
@@ -202,19 +207,19 @@ function AuthPage() {
 
           <Button type="submit" size="lg" disabled={busy} className="w-full rounded-full">
             {busy
-              ? "One moment…"
+              ? "لحظة…"
               : mode === "signin"
-                ? "Sign in"
+                ? "تسجيل الدخول"
                 : mode === "signup"
-                  ? "Create my profile"
-                  : "Send reset link"}
+                  ? "أنشئ ملفي"
+                  : "أرسل رابط إعادة التعيين"}
           </Button>
         </form>
 
         <p className="mt-4 text-center text-sm">
           {mode === "forgot" ? (
             <button type="button" onClick={() => setMode("signin")} className="cursor-pointer font-bold text-primary hover:underline">
-              Back to sign in
+              العودة لتسجيل الدخول
             </button>
           ) : (
             mode === "signin" && (
@@ -226,7 +231,7 @@ function AuthPage() {
                 }}
                 className="cursor-pointer font-bold text-primary hover:underline"
               >
-                Forgot your password?
+                نسيت كلمة المرور؟
               </button>
             )
           )}

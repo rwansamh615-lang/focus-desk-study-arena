@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const SUGGESTIONS = ["GIT Module", "Anatomy", "Physiology", "Pharmacology", "Revision"];
+const SUGGESTIONS = ["GIT", "التشريح", "الفسيولوجيا", "علم الأدوية", "مراجعة"];
 
 interface SubjectDialogProps {
   open: boolean;
@@ -32,18 +32,18 @@ export function SubjectDialog({ open, current, saving, onOpenChange, onSave }: S
       <DialogContent className="max-w-sm">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Change subject</DialogTitle>
-            <DialogDescription>Everyone in the room sees this under your desk.</DialogDescription>
+            <DialogTitle>تغيير المادة</DialogTitle>
+            <DialogDescription>يراها كل من في الغرفة تحت مكتبك.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="subject">What are you studying?</Label>
+            <Label htmlFor="subject">ماذا تذاكر الآن؟</Label>
             <Input
               id="subject"
               value={value}
               maxLength={60}
               autoFocus
               onChange={(e) => setValue(e.target.value)}
-              placeholder="e.g. GIT Module"
+              placeholder="مثال: GIT"
             />
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTIONS.map((s) => (
@@ -60,7 +60,7 @@ export function SubjectDialog({ open, current, saving, onOpenChange, onSave }: S
           </div>
           <DialogFooter>
             <Button type="submit" disabled={saving || !value.trim()}>
-              {saving ? "Saving…" : "Save subject"}
+              {saving ? "جارٍ الحفظ…" : "احفظ المادة"}
             </Button>
           </DialogFooter>
         </form>

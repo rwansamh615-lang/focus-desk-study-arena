@@ -6,14 +6,14 @@ import classroomWall from "@/assets/classroom-wall.webp";
 import { supabase } from "@/integrations/supabase/client";
 
 const DESCRIPTION =
-  "A cozy virtual study room. Take a desk beside your friends, run a live study timer and climb the Top 10 board.";
+  "غرفة مذاكرة افتراضية دافئة. اجلس على مكتب بجوار أصدقائك، شغّل مؤقّت المذاكرة وتصدّر لوحة أفضل 10.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Study Arena — study together in a cozy virtual classroom" },
+      { title: "Study Arena — ذاكروا معًا في فصل افتراضي دافئ" },
       { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: "Study Arena — study together in a cozy virtual classroom" },
+      { property: "og:title", content: "Study Arena — ذاكروا معًا في فصل افتراضي دافئ" },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -23,9 +23,9 @@ export const Route = createFileRoute("/")({
 });
 
 const FEATURES = [
-  { icon: Users, title: "Sit with friends", text: "Pick a desk and see who else is studying, live." },
-  { icon: Timer, title: "Stay focused", text: "Leave the tab for 10 seconds and you lose your seat." },
-  { icon: Trophy, title: "Climb the board", text: "Every session adds to your total study hours." },
+  { icon: Users, title: "اجلس مع أصدقائك", text: "اختر مكتبًا وشاهد من يذاكر معك الآن." },
+  { icon: Timer, title: "حافظ على تركيزك", text: "إذا غادرت الصفحة 10 ثوانٍ ستفقد مقعدك." },
+  { icon: Trophy, title: "تصدّر اللوحة", text: "كل جلسة تُضاف إلى إجمالي ساعات مذاكرتك." },
 ];
 
 function Index() {
@@ -52,26 +52,25 @@ function Index() {
         <GraduationCap className="size-12 text-glow" />
         <h1 className="mt-3 text-5xl font-semibold tracking-tight sm:text-7xl">Study Arena</h1>
         <p className="mt-4 max-w-xl text-lg text-espresso-foreground/85">
-          A warm little classroom on the internet. Take a desk, start your timer and study side by side with your
-          friends.
+          فصل صغير دافئ على الإنترنت. اجلس على مكتب، شغّل المؤقّت وذاكر جنبًا إلى جنب مع أصدقائك.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/room"
             className="rounded-full bg-primary px-7 py-3 text-base font-bold text-primary-foreground shadow-badge transition-colors hover:bg-primary/90"
           >
-            Enter the study room
+            ادخل غرفة المذاكرة
           </Link>
           <Link
             to="/auth"
             className="rounded-full border border-espresso-foreground/40 px-7 py-3 text-base font-bold transition-colors hover:bg-espresso-foreground/10"
           >
-            Sign in
+            تسجيل الدخول
           </Link>
         </div>
         <ul className="mt-12 grid w-full gap-3 sm:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="rounded-2xl bg-espresso/70 p-4 text-left backdrop-blur-sm">
+            <li key={title} className="rounded-2xl bg-espresso/70 p-4 text-start backdrop-blur-sm">
               <Icon className="size-5 text-glow" />
               <h2 className="mt-2 font-sans text-base font-bold">{title}</h2>
               <p className="text-sm text-espresso-foreground/75">{text}</p>

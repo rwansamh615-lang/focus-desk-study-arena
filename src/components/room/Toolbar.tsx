@@ -13,7 +13,7 @@ interface ToolbarProps {
   onCycleAmbient: () => void;
 }
 
-const AMBIENT_LABEL: Record<Ambient, string> = { off: "Sound off", rain: "Rain", lofi: "Lo-fi" };
+const AMBIENT_LABEL: Record<Ambient, string> = { off: "الصوت مغلق", rain: "مطر", lofi: "لو-فاي" };
 
 function ToolButton({
   children,
@@ -38,7 +38,7 @@ export function Toolbar({ seated, leaving, ambient, onLeave, onChangeSubject, on
   const AmbientIcon = ambient === "rain" ? CloudRain : ambient === "lofi" ? Music : VolumeX;
   return (
     <nav
-      aria-label="Room controls"
+      aria-label="أدوات الغرفة"
       className="shrink-0 border-t border-espresso-foreground/10 bg-espresso px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-espresso-foreground"
     >
       <div className="mx-auto grid max-w-2xl grid-cols-3 gap-2">
@@ -49,17 +49,17 @@ export function Toolbar({ seated, leaving, ambient, onLeave, onChangeSubject, on
         >
           <Coffee />
           <span className="text-center">
-            Leave Seat <span className="hidden sm:inline">/ Take a Break</span>
-            <span className="sm:hidden">/ Break</span>
+            غادر المكتب <span className="hidden sm:inline">/ خذ استراحة</span>
+            <span className="sm:hidden">/ استراحة</span>
           </span>
         </ToolButton>
         <ToolButton onClick={onChangeSubject} className="bg-espresso-foreground/10 hover:bg-espresso-foreground/20">
           <BookOpen />
-          <span className="text-center">Change Subject</span>
+          <span className="text-center">تغيير المادة</span>
         </ToolButton>
         <ToolButton
           onClick={onCycleAmbient}
-          aria-label={`Ambient sound: ${AMBIENT_LABEL[ambient]}. Tap to switch between off, rain and lo-fi.`}
+          aria-label={`صوت الخلفية: ${AMBIENT_LABEL[ambient]}. اضغط للتبديل بين الإغلاق والمطر واللو-فاي.`}
           aria-pressed={ambient !== "off"}
           className={cn(
             ambient === "off"

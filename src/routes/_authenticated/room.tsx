@@ -13,16 +13,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useFocusLock } from "@/hooks/use-focus-lock";
 import { profileQueryOptions, roomQueryOptions, useNow, useRoomPulse, useRoomRealtime } from "@/hooks/use-room";
 import { supabase } from "@/integrations/supabase/client";
+import { arabicError } from "@/lib/messages";
 import { getAudio, setAmbient, type Ambient } from "@/lib/sounds";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/room")({
   head: () => ({
     meta: [
-      { title: "The Study Room — Study Arena" },
-      { name: "description", content: "Pick a desk, start your timer and study alongside your friends in real time." },
-      { property: "og:title", content: "The Study Room — Study Arena" },
-      { property: "og:description", content: "Pick a desk, start your timer and study alongside your friends in real time." },
+      { title: "غرفة المذاكرة — Study Arena" },
+      { name: "description", content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة." },
+      { property: "og:title", content: "غرفة المذاكرة — Study Arena" },
+      { property: "og:description", content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_authenticated/room")({
   },
   component: RoomPage,
   errorComponent: RoomError,
-  notFoundComponent: () => <p className="p-8 text-center">This room doesn't exist.</p>,
+  notFoundComponent: () => <p className="p-8 text-center">هذه الغرفة غير موجودة.</p>,
 });
 
 function RoomError({ error, reset }: ErrorComponentProps) {
@@ -44,15 +45,15 @@ function RoomError({ error, reset }: ErrorComponentProps) {
   console.error(error);
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-2xl font-semibold">The study room didn't open</h1>
-      <p className="text-sm text-muted-foreground">Check your connection and try again.</p>
+      <h1 className="text-2xl font-semibold">تعذّر فتح غرفة المذاكرة</h1>
+      <p className="text-sm text-muted-foreground">تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</p>
       <Button
         onClick={() => {
           void router.invalidate();
           reset();
         }}
       >
-        Try again
+        حاول مرة أخرى
       </Button>
     </div>
   );
@@ -89,7 +90,7 @@ function RoomPage() {
       if (error) throw error;
     },
     onMutate: (seatNumber) => setPendingSeat(seatNumber),
-    onError: (error) => toast.error(error.message || "Couldn't take that desk"),
+    onError: (error) => toast.error(arabicError(error, "تعذّر الجلوس على هذا المكتب")),
     onSettled: async () => {
       await refresh();
       setPendingSeat(null);
@@ -102,7 +103,7 @@ function RoomPage() {
       const { error } = await supabase.rpc("leave_seat", endedAt ? { p_ended_at: endedAt } : {});
       if (error) throw error;
     },
-    onError: (error) => toast.error(error.message || "Couldn't leave the desk"),
+    onError: (error) => toast.error(arabicError(error, "تعذّرت مغادرة المكتب")),
     onSettled: refresh,
   });
 
@@ -113,9 +114,9 @@ function RoomPage() {
     },
     onSuccess: () => {
       setSubjectOpen(false);
-      toast.success("Subject updated");
+      toast.success("تم تحديث المادة");
     },
-    onError: (error) => toast.error(error.message || "Couldn't save the subject"),
+    onError: (error) => toast.error(arabicError(error, "تعذّر حفظ المادة")),
     onSettled: refresh,
   });
 
@@ -127,7 +128,7 @@ function RoomPage() {
   const handleLeave = () => {
     if (!mySeat) return;
     const studied = formatDuration(elapsedSeconds(mySeat.started_at, now));
-    leave.mutate(undefined, { onSuccess: () => toast.success(`Break time! ${studied} added to your total.`) });
+    leave.mutate(undefined, { onSuccess: () => toast.success(`وقت الاستراحة! تمت إضافة ${studied} إلى إجماليك.`) });
   };
 
   const secondsLeft = useFocusLock(
@@ -138,7 +139,7 @@ function RoomPage() {
       const studied = formatDuration(elapsedSeconds(mySeat.started_at, endedAtMs));
       leave.mutate(new Date(endedAtMs).toISOString(), { onSuccess: () => setKicked(studied) });
     },
-    () => toast("Welcome back — stay focused!"),
+    () => toast("أهلًا بعودتك — حافظ على تركيزك!"),
   );
 
   const cycleAmbient = () => {
@@ -164,10 +165,10 @@ function RoomPage() {
           <h1 className="truncate text-lg font-semibold">Study Arena</h1>
         </div>
         <div className="flex min-w-0 items-center gap-2">
-          <div className="min-w-0 text-right leading-tight">
+          <div className="min-w-0 text-end leading-tight">
             <p className="truncate text-sm font-bold">{me?.display_name ?? user.email}</p>
             <p className="truncate font-mono text-[11px] text-espresso-foreground/70 tabular-nums">
-              Total{" "}
+              الإجمالي{" "}
               {formatDuration((me?.total_seconds ?? 0) + (mySeat ? elapsedSeconds(mySeat.started_at, now) : 0))}
             </p>
           </div>
@@ -175,10 +176,10 @@ function RoomPage() {
             variant="ghost"
             size="icon"
             onClick={() => void signOut()}
-            aria-label="Sign out"
+            aria-label="تسجيل الخروج"
             className="shrink-0 text-espresso-foreground hover:bg-espresso-foreground/15 hover:text-espresso-foreground"
           >
-            <LogOut />
+            <LogOut className="rtl:-scale-x-100" />
           </Button>
         </div>
       </header>
@@ -216,14 +217,14 @@ function RoomPage() {
       <Dialog open={kicked !== null} onOpenChange={(open) => !open && setKicked(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>You lost your seat</DialogTitle>
+            <DialogTitle>لقد فقدت مقعدك</DialogTitle>
             <DialogDescription>
-              You were away for more than 10 seconds, so your timer stopped and your desk was freed. Your session of{" "}
-              <span className="font-mono font-bold text-foreground">{kicked}</span> was saved to your total.
+              ابتعدت أكثر من 10 ثوانٍ، فتوقّف المؤقّت وأصبح مكتبك متاحًا. تم حفظ جلستك ومدتها{" "}
+              <span className="font-mono font-bold text-foreground">{kicked}</span> في إجماليك.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button onClick={() => setKicked(null)}>Back to the room</Button>
+            <Button onClick={() => setKicked(null)}>العودة إلى الغرفة</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

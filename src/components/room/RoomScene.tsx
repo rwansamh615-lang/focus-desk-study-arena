@@ -26,7 +26,7 @@ export function RoomScene({ seats, profiles, currentUserId, now, pendingSeat, on
       <div className="relative h-[290px] overflow-hidden sm:h-[340px] lg:h-[400px]">
         <img
           src={classroomWall}
-          alt="A warm classroom wall with tall windows, bookshelves and lamps"
+          alt="جدار فصل دافئ بنوافذ عالية ورفوف كتب ومصابيح"
           width={1904}
           height={816}
           fetchPriority="high"
@@ -44,7 +44,7 @@ export function RoomScene({ seats, profiles, currentUserId, now, pendingSeat, on
           const profile = seat ? profileById.get(seat.user_id) : undefined;
           const occupant: DeskOccupant | null = seat
             ? {
-                name: profile?.display_name ?? "Student",
+                name: profile?.display_name ?? "طالب",
                 subject: profile?.subject ?? "…",
                 avatar: profile?.avatar ?? "female",
                 startedAt: seat.started_at,

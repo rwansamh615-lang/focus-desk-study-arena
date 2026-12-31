@@ -6,14 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { arabicError } from "@/lib/messages";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Choose a new password — Study Arena" },
-      { name: "description", content: "Set a new password for your Study Arena account." },
-      { property: "og:title", content: "Choose a new password — Study Arena" },
-      { property: "og:description", content: "Set a new password for your Study Arena account." },
+      { title: "اختر كلمة مرور جديدة — Study Arena" },
+      { name: "description", content: "عيّن كلمة مرور جديدة لحسابك في Study Arena." },
+      { property: "og:title", content: "اختر كلمة مرور جديدة — Study Arena" },
+      { property: "og:description", content: "عيّن كلمة مرور جديدة لحسابك في Study Arena." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -47,33 +48,35 @@ function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(arabicError(error, "تعذّر حفظ كلمة المرور. حاول مرة أخرى."));
       return;
     }
-    toast.success("Password updated");
+    toast.success("تم تحديث كلمة المرور");
     await navigate({ to: "/room", replace: true });
   };
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-secondary px-4 py-8">
       <div className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-badge sm:p-8">
-        <h1 className="text-center text-3xl font-semibold">Choose a new password</h1>
-        {state === "checking" && <p className="mt-4 text-center text-sm text-muted-foreground">Checking your link…</p>}
+        <h1 className="text-center text-3xl font-semibold">اختر كلمة مرور جديدة</h1>
+        {state === "checking" && <p className="mt-4 text-center text-sm text-muted-foreground">جارٍ التحقق من الرابط…</p>}
         {state === "invalid" && (
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            This reset link is no longer valid.{" "}
+            رابط إعادة التعيين لم يعد صالحًا.{" "}
             <Link to="/auth" className="font-bold text-primary hover:underline">
-              Request a new one
+              اطلب رابطًا جديدًا
             </Link>
           </p>
         )}
         {state === "ready" && (
           <form onSubmit={submit} className="mt-5 space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="newPassword">New password</Label>
+              <Label htmlFor="newPassword">كلمة المرور الجديدة</Label>
               <Input
                 id="newPassword"
                 type="password"
+                dir="ltr"
+                className="text-end"
                 autoComplete="new-password"
                 required
                 minLength={6}
@@ -82,7 +85,7 @@ function ResetPasswordPage() {
               />
             </div>
             <Button type="submit" size="lg" disabled={busy} className="w-full rounded-full">
-              {busy ? "Saving…" : "Save new password"}
+              {busy ? "جارٍ الحفظ…" : "احفظ كلمة المرور"}
             </Button>
           </form>
         )}

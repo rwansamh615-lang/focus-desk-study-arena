@@ -31,7 +31,7 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
           )}
           <img
             src={occupant.avatar === "male" ? deskMale : deskFemale}
-            alt={`${occupant.name} studying at desk ${seatNumber}`}
+            alt={`${occupant.name} على المكتب ${seatNumber}`}
             width={560}
             height={560}
             loading="lazy"
@@ -46,12 +46,12 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
         >
           <p className="truncate text-sm leading-tight font-bold">
             {occupant.name}
-            {occupant.isMe && <span className="font-normal text-glow"> (you)</span>}
+            {occupant.isMe && <span className="font-normal text-glow"> (أنت)</span>}
           </p>
           <p className="truncate text-[11px] leading-tight text-espresso-foreground/70">
-            Studying {occupant.subject}
+            {occupant.avatar === "male" ? "يذاكر" : "تذاكر"} {occupant.subject}
           </p>
-          <p className="led-text font-mono text-sm font-semibold text-glow tabular-nums" aria-label="Session time">
+          <p className="led-text font-mono text-sm font-semibold text-glow tabular-nums" aria-label="مدة الجلسة" dir="ltr">
             {formatDuration(elapsedSeconds(occupant.startedAt, now))}
           </p>
         </div>
@@ -65,7 +65,7 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
         type="button"
         onClick={() => onSit(seatNumber)}
         disabled={!canSit || busy}
-        aria-label={`Sit at desk ${seatNumber} and start studying`}
+        aria-label={`اجلس على المكتب ${seatNumber} وابدأ المذاكرة`}
         className="group flex w-full max-w-[210px] cursor-pointer flex-col items-center rounded-2xl outline-hidden transition-transform focus-visible:ring-3 focus-visible:ring-glow enabled:hover:-translate-y-1 disabled:cursor-default"
       >
         <img
@@ -85,7 +85,7 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
             canSit ? "group-hover:bg-primary group-hover:text-primary-foreground" : "opacity-60",
           )}
         >
-          {busy ? "Sitting down…" : canSit ? "Sit & Start Studying" : `Desk ${seatNumber} · free`}
+          {busy ? "لحظة…" : canSit ? "اجلس وابدأ المذاكرة" : `مكتب ${seatNumber} · متاح`}
         </span>
       </button>
     </div>
