@@ -186,3 +186,54 @@ export function RoomScene({
     </div>
   );
 }
+                : "flex cursor-pointer items-center gap-1.5 rounded-full bg-glow px-3 py-1.5 text-xs font-bold text-espresso transition-colors hover:bg-glow/90"
+            }
+          >
+            <Crosshair className="size-4" />
+            {iAmSeated ? "أنت جالس بالفعل" : "اقفز إلى أول مكتب فارغ"}
+          </button>
+        </div>
+
+        <div
+          ref={gridRef}
+          className="grid grid-cols-4 gap-x-1.5 gap-y-4 sm:grid-cols-6 sm:gap-x-4 lg:grid-cols-8 lg:gap-y-6"
+        >
+          {visibleSeats.map((seatNumber) => {
+            const seat = seatByNumber.get(seatNumber);
+            const profile = seat ? profileById.get(seat.user_id) : undefined;
+            const occupant: DeskOccupant | null = seat
+              ? {
+                  userId: seat.user_id,
+                  name: profile?.display_name ?? "طالب",
+                  subject: profile?.subject ?? "—",
+                  statusNote: profile?.status_note?.trim()
+                    ? profile.status_note.trim()
+                    : null,
+                  avatar: profile?.avatar ?? "female",
+                  startedAt: seat.started_at,
+                  isMe: seat.user_id === currentUserId,
+                }
+              : null;
+            return (
+              <DeskSeat
+                key={seatNumber}
+                seatNumber={seatNumber}
+                occupant={occupant}
+                now={now}
+                canSit={!iAmSeated}
+                busy={pendingSeat === seatNumber}
+                onSit={onSit}
+                isAdmin={isAdmin}
+                onKick={onKick}
+              />
+            );
+          })}
+        </div>
+
+        <p className="mt-6 text-center text-xs text-espresso-foreground/60">
+          {SEAT_COUNT} مكتباً موزعة على {PAGE_COUNT} صفحات — استخدم زر القفز للوصول لأول مكتب فارغ بسرعة.
+        </p>
+      </div>
+    </div>
+  );
+}
