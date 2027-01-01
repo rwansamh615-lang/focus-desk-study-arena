@@ -110,7 +110,7 @@ function RoomPage() {
       if (error) throw error;
     },
     onSuccess: (_, seatNumber) => {
-      toast.success(`جلست على المكتب \${seatNumber}`);
+      toast.success("جلست على المكتب رقم " + seatNumber);
     },
     onError: (error) => {
       toast.error(arabicError(error, "تعذّر الجلوس على المكتب"));
@@ -146,7 +146,84 @@ function RoomPage() {
       return name;
     },
     onSuccess: (name) => {
-      toast.success(`تم طرد \({name} من المكتب بنجاح`); }, onError: (error) => { toast.error(arabicError(error, "تعذّر طرد الطالب")); }, onSettled: refresh, });  const saveSubject = useMutation({ mutationFn: async (subject: string) => { const { error } = await supabase .from("profiles") .update({ subject }) .eq("id", user.id); if (error) throw error; }, onSuccess: () => { setSubjectOpen(false); toast.success("تم تحديث المادة الدراسية"); }, onError: (error) => { toast.error(arabicError(error, "تعذّر حفظ المادة")); }, onSettled: refresh, });  const saveProfileEdit = useMutation({ mutationFn: async () => { const cleanName = editName.trim(); if (!cleanName) throw new Error("يرجى كتابة الاسم"); const { error } = await supabase .from("profiles") .update({ display_name: cleanName.slice(0, 40), avatar: editAvatar, }) .eq("id", user.id); if (error) throw error; }, onSuccess: () => { setProfileEditOpen(false); toast.success("تم تحديث بياناتك بنجاح ✨"); }, onError: (error) => { toast.error(arabicError(error, "تعذّر حفظ البيانات")); }, onSettled: refresh, });  const saveStatusNote = useMutation({ mutationFn: async (note: string \vert{} null) => { const { error } = await supabase .from("profiles") .update({ status_note: note ?? "" }) .eq("id", user.id); if (error) throw error; }, onSuccess: () => { setStatusOpen(false); toast.success("تم تحديث حالتك"); }, onError: (error) => { toast.error(arabicError(error, "تعذّر حفظ الحالة")); }, onSettled: refresh, });  const handleSit = (seatNumber: number) => { getAudio(); sit.mutate(seatNumber); };  const handleLeave = () => { if (!mySeat) return; const studied = formatDuration(elapsedSeconds(mySeat.started_at, now)); leave.mutate(undefined, { onSuccess: () => toast.success(`وقت الاستراحة! تمت إضافة \){studied} إلى إجماليك.`),
+      toast.success("تم طرد " + name + " من المكتب بنجاح");
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر طرد الطالب"));
+    },
+    onSettled: refresh,
+  });
+
+  const saveSubject = useMutation({
+    mutationFn: async (subject: string) => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ subject })
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setSubjectOpen(false);
+      toast.success("تم تحديث المادة الدراسية");
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر حفظ المادة"));
+    },
+    onSettled: refresh,
+  });
+
+  const saveProfileEdit = useMutation({
+    mutationFn: async () => {
+      const cleanName = editName.trim();
+      if (!cleanName) throw new Error("يرجى كتابة الاسم");
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          display_name: cleanName.slice(0, 40),
+          avatar: editAvatar,
+        })
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setProfileEditOpen(false);
+      toast.success("تم تحديث بياناتك بنجاح");
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر حفظ البيانات"));
+    },
+    onSettled: refresh,
+  });
+
+  const saveStatusNote = useMutation({
+    mutationFn: async (note: string | null) => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ status_note: note ?? "" })
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setStatusOpen(false);
+      toast.success("تم تحديث حالتك");
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر حفظ الحالة"));
+    },
+    onSettled: refresh,
+  });
+
+  const handleSit = (seatNumber: number) => {
+    getAudio();
+    sit.mutate(seatNumber);
+  };
+
+  const handleLeave = () => {
+    if (!mySeat) return;
+    const studied = formatDuration(elapsedSeconds(mySeat.started_at, now));
+    leave.mutate(undefined, {
+      onSuccess: () =>
+        toast.success("وقت الاستراحة! تمت إضافة " + studied + " إلى إجماليك."),
     });
   };
 
