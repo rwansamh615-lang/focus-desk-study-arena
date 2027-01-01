@@ -1,5 +1,5 @@
 import deskEmpty from "@/assets/desk-empty.webp";
-import deskFemaleHijab from "@/assets/desk-female-hijab.svg";
+import deskFemale from "@/assets/desk-female.webp";
 import deskMale from "@/assets/desk-male.webp";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function DeskSeat({
             <div className="absolute inset-x-[12%] bottom-[6%] h-[18%] rounded-[50%] shadow-lamp aria-hidden" />
           )}
           <img
-            src={occupant.avatar === "male" ? deskMale : deskFemaleHijab}
+            src={occupant.avatar === "male" ? deskMale : deskFemale}
             alt={`${occupant.name} على المكتب ${seatNumber}`}
             width={560}
             height={560}
