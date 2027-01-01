@@ -1,7 +1,6 @@
 import { Crosshair, ChevronLeft, ChevronRight, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import classroomWall from "@/assets/classroom-wall.webp";
 import { DeskSeat, type DeskOccupant } from "@/components/room/DeskSeat";
 import { Leaderboard } from "@/components/room/Leaderboard";
 import type { RoomProfile, RoomSeat } from "@/hooks/use-room";
@@ -70,10 +69,7 @@ export function RoomScene({
 
   return (
     <div className="room-floor min-h-full">
-      <div
-        className="relative bg-cover bg-center border-b border-espresso/20 px-4 py-6"
-        style={{ backgroundImage: `url(${classroomWall})` }}
-      >
+      <div className="relative bg-floor-deep/40 border-b border-espresso/20 px-4 py-6">
         <div className="mx-auto max-w-4xl flex flex-col items-center gap-3">
           {onOpenProfileEdit && (
             <button
