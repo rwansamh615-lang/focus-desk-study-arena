@@ -1,4 +1,4 @@
-import { Crosshair, ChevronLeft, ChevronRight } from "lucide-react";
+import { Crosshair, ChevronLeft, ChevronRight, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import classroomWall from "@/assets/classroom-wall.webp";
@@ -12,22 +12,22 @@ interface RoomSceneProps {
   seats: RoomSeat[];
   profiles: RoomProfile[];
   currentUserId: string;
-  /** Server-adjusted current time in ms. */
   now: number;
   pendingSeat: number | null;
   onSit: (seatNumber: number) => void;
-  /** Seat the page selector should scroll to; null clears the request. */
   jumpToSeat: number | null;
   onJumpHandled: () => void;
+  isAdmin?: boolean;
+  onKick?: (userId: string, name: string) => void;
+  onOpenProfileEdit?: () => void;
 }
 
 function pageLabel(page: number): string {
   const from = page * 96 + 1;
   const to = Math.min((page + 1) * 96, SEAT_COUNT);
-  return `المكاتب ${from}–${to}`;
+  return `المكاتب ${from}-${to}`;
 }
 
-/** The classroom: wall with the leaderboard, then pages of desks on the floor. */
 export function RoomScene({
   seats,
   profiles,
@@ -37,11 +37,13 @@ export function RoomScene({
   onSit,
   jumpToSeat,
   onJumpHandled,
+  isAdmin = false,
+  onKick,
+  onOpenProfileEdit,
 }: RoomSceneProps) {
   const [page, setPage] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  // The room page asks to jump to a seat (e.g. "my desk"); show its page once.
   const requestedPage = jumpToSeat === null ? null : pageOfSeat(jumpToSeat);
   useEffect(() => {
     if (requestedPage === null) return;
@@ -68,22 +70,26 @@ export function RoomScene({
 
   return (
     <div className="room-floor min-h-full">
-      <div className="relative h-[290px] overflow-hidden sm:h-[340px] lg:h-[400px]">
-        <img
-          src={classroomWall}
-          alt="جدار فصل دافئ بنوافذ عالية ورفوف كتب ومصابيح"
-          width={1904}
-          height={816}
-          fetchPriority="high"
-          className="size-full object-cover object-left"
-        />
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-b from-transparent to-floor" aria-hidden />
-        <div className="absolute top-3 left-3 sm:top-5 sm:left-6">
+      <div
+        className="relative bg-cover bg-center border-b border-espresso/20 px-4 py-6"
+        style={{ backgroundImage: `url(${classroomWall})` }}
+      >
+        <div className="mx-auto max-w-4xl flex flex-col items-center gap-3">
+          {onOpenProfileEdit && (
+            <button
+              type="button"
+              onClick={onOpenProfileEdit}
+              className="self-end flex items-center gap-1.5 rounded-full bg-espresso/90 px-3 py-1.5 text-xs font-bold text-espresso-foreground shadow hover:bg-espresso cursor-pointer"
+            >
+              <Settings className="size-3.5" />
+              تعديل بياناتي {isAdmin ? "(المالكة 👑)" : ""}
+            </button>
+          )}
           <Leaderboard entries={board} currentUserId={currentUserId} />
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-3 pb-10 sm:px-6">
+      <div className="mx-auto max-w-6xl px-3 pb-10 sm:px-6 pt-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-floor/70 px-3 py-2 backdrop-blur-sm">
           <div className="flex items-center gap-1.5">
             <button
@@ -116,7 +122,7 @@ export function RoomScene({
             >
               <ChevronLeft className="size-4" />
             </button>
-            {mySeat !== null && mySeatPage !== null && page !== mySeatPage && (
+            {mySeatPage !== null && page !== mySeatPage && (
               <button
                 type="button"
                 onClick={() => setPage(mySeatPage)}
@@ -141,15 +147,21 @@ export function RoomScene({
           </button>
         </div>
 
-        <div ref={gridRef} className="grid grid-cols-2 items-end gap-x-3 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6 lg:gap-y-8">
+        <div
+          ref={gridRef}
+          className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6 lg:gap-y-8"
+        >
           {visibleSeats.map((seatNumber) => {
             const seat = seatByNumber.get(seatNumber);
             const profile = seat ? profileById.get(seat.user_id) : undefined;
             const occupant: DeskOccupant | null = seat
               ? {
+                  userId: seat.user_id,
                   name: profile?.display_name ?? "طالب",
-                  subject: profile?.subject ?? "…",
-                  statusNote: profile?.status_note?.trim() ? profile.status_note.trim() : null,
+                  subject: profile?.subject ?? "—",
+                  statusNote: profile?.status_note?.trim()
+                    ? profile.status_note.trim()
+                    : null,
                   avatar: profile?.avatar ?? "female",
                   startedAt: seat.started_at,
                   isMe: seat.user_id === currentUserId,
@@ -164,12 +176,15 @@ export function RoomScene({
                 canSit={!iAmSeated}
                 busy={pendingSeat === seatNumber}
                 onSit={onSit}
+                isAdmin={isAdmin}
+                onKick={onKick}
               />
             );
           })}
         </div>
+
         <p className="mt-6 text-center text-xs text-espresso-foreground/60">
-          {SEAT_COUNT} مكتبًا موزعة على {PAGE_COUNT} صفحات — استخدم زر القفز للوصول لأول مكتب فارغ بسرعة.
+          {SEAT_COUNT} مكتباً موزعة على {PAGE_COUNT} صفحات — استخدم زر القفز للوصول لأول مكتب فارغ بسرعة.
         </p>
       </div>
     </div>
