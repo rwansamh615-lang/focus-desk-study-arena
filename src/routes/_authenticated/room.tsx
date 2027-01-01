@@ -1,10 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-  type ErrorComponentProps,
-} from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { GraduationCap, LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -24,6 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useFocusLock } from "@/hooks/use-focus-lock";
 import { usePrayerAnnouncer } from "@/hooks/use-prayer";
 import {
@@ -38,66 +35,59 @@ import { arabicError } from "@/lib/messages";
 import { getAudio, playChime, setAmbient, type Ambient } from "@/lib/sounds";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 
+const OWNER_EMAIL = "rwansamh615@gmail.com";
+
 export const Route = createFileRoute("/_authenticated/room")({
+  loader: async ({ context: { queryClient, user } }) => {
+    await Promise.all([
+      queryClient.ensureQueryData(roomQueryOptions),
+      queryClient.ensureQueryData(profileQueryOptions(user.id)),
+    ]);
+  },
+  component: RoomPage,
   head: () => ({
     meta: [
       { title: "غرفة المذاكرة — Study Arena" },
-      { name: "description", content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة." },
+      {
+        name: "description",
+        content: "اختر مكتباً، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة.",
+      },
       { property: "og:title", content: "غرفة المذاكرة — Study Arena" },
       {
         property: "og:description",
-        content: "اختر مكتبًا، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة.",
+        content: "اختر مكتباً، شغّل المؤقّت وذاكر مع أصدقائك لحظة بلحظة.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
-  loader: async ({ context }) => {
-    await Promise.all([
-      context.queryClient.ensureQueryData(roomQueryOptions),
-      context.queryClient.ensureQueryData(profileQueryOptions(context.user.id)),
-    ]);
-  },
-  component: RoomPage,
-  errorComponent: RoomError,
-  notFoundComponent: () => <p className="p-8 text-center">هذه الغرفة غير موجودة.</p>,
 });
-
-function RoomError({ error, reset }: ErrorComponentProps) {
-  const router = useRouter();
-  console.error(error);
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-2xl font-semibold">تعذّر فتح غرفة المذاكرة</h1>
-      <p className="text-sm text-muted-foreground">تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</p>
-      <Button
-        onClick={() => {
-          void router.invalidate();
-          reset();
-        }}
-      >
-        حاول مرة أخرى
-      </Button>
-    </div>
-  );
-}
-
-const AMBIENT_ORDER: Ambient[] = ["off", "rain", "lofi"];
 
 function RoomPage() {
   const { user } = Route.useRouteContext();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const isAdmin = user.email?.toLowerCase() === OWNER_EMAIL;
+
   const { data: room } = useSuspenseQuery(roomQueryOptions);
   const { data: me } = useSuspenseQuery(profileQueryOptions(user.id));
+
   useRoomRealtime();
-  const offset = useRoomPulse();
-  const now = useNow() + offset;
+  const clockOffset = useRoomPulse();
+  const rawNow = useNow();
+  const now = rawNow + clockOffset;
 
   const [pendingSeat, setPendingSeat] = useState<number | null>(null);
   const [subjectOpen, setSubjectOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [editName, setEditName] = useState(me?.display_name ?? "");
+  const [editAvatar, setEditAvatar] = useState<"female" | "male">(
+    me?.avatar === "male" ? "male" : "female",
+  );
   const [ambient, setAmbientState] = useState<Ambient>("off");
   const [kicked, setKicked] = useState<string | null>(null);
   const [prayer, setPrayer] = useState<{ nameAr: string; until: number } | null>(null);
@@ -105,75 +95,58 @@ function RoomPage() {
   const [jumpToSeat, setJumpToSeat] = useState<number | null>(null);
 
   const mySeat = room.seats.find((s) => s.user_id === user.id) ?? null;
+
   const refresh = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["room"] }),
-      queryClient.invalidateQueries({ queryKey: ["profile"] }),
+      queryClient.invalidateQueries({ queryKey: ["profile", user.id] }),
     ]);
-  }, [queryClient]);
+  }, [queryClient, user.id]);
 
   const sit = useMutation({
     mutationFn: async (seatNumber: number) => {
+      setPendingSeat(seatNumber);
       const { error } = await supabase.rpc("take_seat", { p_seat: seatNumber });
       if (error) throw error;
     },
-    onMutate: (seatNumber) => setPendingSeat(seatNumber),
-    onError: (error) => toast.error(arabicError(error, "تعذّر الجلوس على هذا المكتب")),
+    onSuccess: (_, seatNumber) => {
+      toast.success(`جلست على المكتب \${seatNumber}`);
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر الجلوس على المكتب"));
+    },
     onSettled: async () => {
-      await refresh();
       setPendingSeat(null);
+      await refresh();
     },
   });
 
   const leave = useMutation({
-    // endedAt: when the session should be counted up to (server clock); omitted = right now.
-    mutationFn: async (endedAt?: string) => {
-      const { error } = await supabase.rpc("leave_seat", endedAt ? { p_ended_at: endedAt } : {});
+    mutationFn: async (endedAtIso?: string) => {
+      const { error } = await supabase.rpc("leave_seat", {
+        p_ended_at: endedAtIso ?? null,
+      });
       if (error) throw error;
     },
-    onError: (error) => toast.error(arabicError(error, "تعذّرت مغادرة المكتب")),
     onSettled: refresh,
   });
 
-  const saveSubject = useMutation({
-    mutationFn: async (subject: string) => {
-      const { error } = await supabase.from("profiles").update({ subject }).eq("id", user.id);
-      if (error) throw error;
+  const kickUser = useMutation({
+    mutationFn: async ({ targetId, name }: { targetId: string; name: string }) => {
+      const { error: rpcError } = await supabase.rpc("admin_kick_user" as never, {
+        p_target_user_id: targetId,
+      } as never);
+      if (rpcError) {
+        const { error: delError } = await supabase
+          .from("seats")
+          .delete()
+          .eq("user_id", targetId);
+        if (delError) throw delError;
+      }
+      return name;
     },
-    onSuccess: () => {
-      setSubjectOpen(false);
-      toast.success("تم تحديث المادة");
-    },
-    onError: (error) => toast.error(arabicError(error, "تعذّر حفظ المادة")),
-    onSettled: refresh,
-  });
-
-  const saveStatusNote = useMutation({
-    mutationFn: async (note: string | null) => {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ status_note: note ?? "" })
-        .eq("id", user.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setStatusOpen(false);
-      toast.success("تم تحديث حالتك");
-    },
-    onError: (error) => toast.error(arabicError(error, "تعذّر حفظ الحالة")),
-    onSettled: refresh,
-  });
-
-  const handleSit = (seatNumber: number) => {
-    getAudio(); // unlock sound on this tap so the focus alarm can play later
-    sit.mutate(seatNumber);
-  };
-
-  const handleLeave = () => {
-    if (!mySeat) return;
-    const studied = formatDuration(elapsedSeconds(mySeat.started_at, now));
-    leave.mutate(undefined, {
-      onSuccess: () => toast.success(`وقت الاستراحة! تمت إضافة ${studied} إلى إجماليك.`),
+    onSuccess: (name) => {
+      toast.success(`تم طرد \({name} من المكتب بنجاح`); }, onError: (error) => { toast.error(arabicError(error, "تعذّر طرد الطالب")); }, onSettled: refresh, });  const saveSubject = useMutation({ mutationFn: async (subject: string) => { const { error } = await supabase .from("profiles") .update({ subject }) .eq("id", user.id); if (error) throw error; }, onSuccess: () => { setSubjectOpen(false); toast.success("تم تحديث المادة الدراسية"); }, onError: (error) => { toast.error(arabicError(error, "تعذّر حفظ المادة")); }, onSettled: refresh, });  const saveProfileEdit = useMutation({ mutationFn: async () => { const cleanName = editName.trim(); if (!cleanName) throw new Error("يرجى كتابة الاسم"); const { error } = await supabase .from("profiles") .update({ display_name: cleanName.slice(0, 40), avatar: editAvatar, }) .eq("id", user.id); if (error) throw error; }, onSuccess: () => { setProfileEditOpen(false); toast.success("تم تحديث بياناتك بنجاح ✨"); }, onError: (error) => { toast.error(arabicError(error, "تعذّر حفظ البيانات")); }, onSettled: refresh, });  const saveStatusNote = useMutation({ mutationFn: async (note: string \vert{} null) => { const { error } = await supabase .from("profiles") .update({ status_note: note ?? "" }) .eq("id", user.id); if (error) throw error; }, onSuccess: () => { setStatusOpen(false); toast.success("تم تحديث حالتك"); }, onError: (error) => { toast.error(arabicError(error, "تعذّر حفظ الحالة")); }, onSettled: refresh, });  const handleSit = (seatNumber: number) => { getAudio(); sit.mutate(seatNumber); };  const handleLeave = () => { if (!mySeat) return; const studied = formatDuration(elapsedSeconds(mySeat.started_at, now)); leave.mutate(undefined, { onSuccess: () => toast.success(`وقت الاستراحة! تمت إضافة \){studied} إلى إجماليك.`),
     });
   };
 
@@ -181,11 +154,12 @@ function RoomPage() {
     mySeat !== null,
     (deadlineMs) => {
       if (!mySeat) return;
-      const endedAtMs = deadlineMs + offset;
-      const studied = formatDuration(elapsedSeconds(mySeat.started_at, endedAtMs));
-      leave.mutate(new Date(endedAtMs).toISOString(), { onSuccess: () => setKicked(studied) });
+      const studied = formatDuration(elapsedSeconds(mySeat.started_at, deadlineMs));
+      leave.mutate(new Date(deadlineMs).toISOString(), {
+        onSuccess: () => setKicked(studied),
+      });
     },
-    () => toast("أهلًا بعودتك — حافظ على تركيزك!"),
+    () => toast("أهلاً بعودتك — حافظ على تركيزك!"),
     prayerBreak,
   );
 
@@ -194,10 +168,12 @@ function RoomPage() {
     playChime();
   });
 
-  // The banner hides itself after 5 minutes, or when dismissed.
   useEffect(() => {
     if (prayer === null) return;
-    const timer = window.setTimeout(() => setPrayer(null), Math.max(0, prayer.until - Date.now()));
+    const timer = window.setTimeout(
+      () => setPrayer(null),
+      Math.max(0, prayer.until - Date.now()),
+    );
     return () => window.clearTimeout(timer);
   }, [prayer]);
 
@@ -208,48 +184,55 @@ function RoomPage() {
   };
 
   const cycleAmbient = () => {
-    const next =
-      AMBIENT_ORDER[(AMBIENT_ORDER.indexOf(ambient) + 1) % AMBIENT_ORDER.length] ?? "off";
+    const order: Ambient[] = ["off", "rain", "library", "lofi"];
+    const next = order[(order.indexOf(ambient) + 1) % order.length] ?? "off";
     setAmbient(next);
     setAmbientState(next);
   };
 
   const signOut = async () => {
     setAmbient("off");
-    if (mySeat) await supabase.rpc("leave_seat");
-    await queryClient.cancelQueries();
-    queryClient.clear();
     await supabase.auth.signOut();
-    void navigate({ to: "/auth", replace: true });
+    await router.invalidate();
+    await navigate({ to: "/auth" });
   };
 
+  const openProfileModal = () => {
+    setEditName(me?.display_name ?? "");
+    setEditAvatar(me?.avatar === "male" ? "male" : "female");
+    setProfileEditOpen(true);
+  };
   return (
-    <div className="flex h-dvh flex-col bg-espresso">
-      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-espresso px-3 py-2 text-espresso-foreground sm:px-6">
-        <div className="flex min-w-0 items-center gap-2">
-          <GraduationCap className="size-6 shrink-0 text-glow" />
-          <h1 className="truncate text-lg font-semibold">Study Arena</h1>
-        </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="min-w-0 text-end leading-tight">
-            <p className="truncate text-sm font-bold">{me?.display_name ?? user.email}</p>
-            <p className="truncate font-mono text-[11px] text-espresso-foreground/70 tabular-nums">
+    <div className="flex h-dvh flex-col bg-floor text-espresso">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-espresso/15 bg-floor-deep/60 px-3 py-2 backdrop-blur-sm sm:px-6">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-espresso text-espresso-foreground">
+            <GraduationCap className="size-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">
+              {me?.display_name ?? user.email} {isAdmin ? "👑" : ""}
+            </p>
+            <p className="truncate font-mono text-[11px] text-espresso-foreground/70">
               الإجمالي{" "}
               {formatDuration(
-                (me?.total_seconds ?? 0) + (mySeat ? elapsedSeconds(mySeat.started_at, now) : 0),
+                (me?.total_seconds ?? 0) +
+                  (mySeat ? elapsedSeconds(mySeat.started_at, now) : 0),
               )}
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => void signOut()}
-            aria-label="تسجيل الخروج"
-            className="shrink-0 text-espresso-foreground hover:bg-espresso-foreground/15 hover:text-espresso-foreground"
-          >
-            <LogOut className="rtl:-scale-x-100" />
-          </Button>
         </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={signOut}
+          className="shrink-0 gap-1.5 text-xs text-espresso hover:bg-espresso/10"
+        >
+          <LogOut className="size-3.5" />
+          خروج
+        </Button>
       </header>
 
       {prayer !== null && (
@@ -271,6 +254,9 @@ function RoomPage() {
           onSit={handleSit}
           jumpToSeat={jumpToSeat}
           onJumpHandled={() => setJumpToSeat(null)}
+          isAdmin={isAdmin}
+          onKick={(targetId, name) => kickUser.mutate({ targetId, name })}
+          onOpenProfileEdit={openProfileModal}
         />
       </main>
 
@@ -301,19 +287,76 @@ function RoomPage() {
         onSave={(note) => saveStatusNote.mutate(note)}
       />
 
+      <Dialog open={profileEditOpen} onOpenChange={setProfileEditOpen}>
+        <DialogContent className="max-w-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveProfileEdit.mutate();
+            }}
+            className="space-y-4"
+          >
+            <DialogHeader>
+              <DialogTitle>تعديل بياناتي الشخصية</DialogTitle>
+              <DialogDescription>
+                يمكنك تغيير اسمك الظاهر في الغرفة أو اختيار شخصيتك في أي وقت.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-2">
+              <Label htmlFor="editDisplayName">الاسم الظاهر</Label>
+              <Input
+                id="editDisplayName"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                maxLength={40}
+                placeholder="اكتب اسمك هنا"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>الشخصية</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant={editAvatar === "female" ? "default" : "outline"}
+                  onClick={() => setEditAvatar("female")}
+                >
+                  طالبة (محجبة)
+                </Button>
+                <Button
+                  type="button"
+                  variant={editAvatar === "male" ? "default" : "outline"}
+                  onClick={() => setEditAvatar("male")}
+                >
+                  طالب
+                </Button>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="submit" disabled={saveProfileEdit.isPending}>
+                {saveProfileEdit.isPending ? "جارٍ الحفظ..." : "حفظ التعديلات"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {secondsLeft !== null && <FocusWarning secondsLeft={secondsLeft} />}
 
       <Dialog open={kicked !== null} onOpenChange={(open) => !open && setKicked(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>لقد فقدت مقعدك</DialogTitle>
+            <DialogTitle>انتهت الجلسة تلقائياً</DialogTitle>
             <DialogDescription>
-              ابتعدت أكثر من 10 ثوانٍ، فتوقّف المؤقّت وأصبح مكتبك متاحًا. تم حفظ جلستك ومدتها{" "}
-              <span className="font-mono font-bold text-foreground">{kicked}</span> في إجماليك.
+              تم حفظ وقت مذاكرتك ({kicked}) وإخلاء المكتب.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button onClick={() => setKicked(null)}>العودة إلى الغرفة</Button>
+            <Button type="button" onClick={() => setKicked(null)}>
+              حسناً
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
