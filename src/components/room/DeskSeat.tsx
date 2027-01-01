@@ -1,5 +1,5 @@
 import deskEmpty from "@/assets/desk-empty.webp";
-import deskFemaleHijab from "@/assets/desk-female-hijab.svg";
+import deskFemale from "@/assets/desk-female.webp";
 import deskMale from "@/assets/desk-male.webp";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 import { cn } from "@/lib/utils";
@@ -27,10 +27,18 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
     return (
       <div className="flex flex-col items-center" data-testid={`desk-${seatNumber}`}>
         {occupant.statusNote && (
-          <div className="relative z-10 mb-1 max-w-full">
-            <p className="truncate rounded-full border border-border bg-card px-2.5 py-0.5 text-[10px] font-bold text-card-foreground shadow-badge">
+          <div className="relative z-10 mb-2 w-fit max-w-full" data-testid={`bubble-${seatNumber}`}>
+            <p
+              dir="auto"
+              className="line-clamp-2 rounded-2xl border-2 border-glow bg-card px-3 py-1.5 text-center text-xs leading-snug font-bold break-words text-card-foreground shadow-badge sm:text-[13px]"
+            >
               {occupant.statusNote}
             </p>
+            {/* Tail pointing down at the student; physical right border on purpose (rotated square). */}
+            <span
+              aria-hidden
+              className="absolute inset-x-0 -bottom-[7px] mx-auto size-3 rotate-45 border-r-2 border-b-2 border-glow bg-card"
+            />
           </div>
         )}
         <div className={cn("relative w-full max-w-[210px] rounded-full", occupant.isMe && "animate-in zoom-in-95")}>
@@ -38,7 +46,7 @@ export function DeskSeat({ seatNumber, occupant, now, canSit, busy, onSit }: Des
             <div className="absolute inset-x-[12%] bottom-[6%] h-[18%] rounded-[50%] shadow-lamp" aria-hidden />
           )}
           <img
-            src={occupant.avatar === "male" ? deskMale : deskFemaleHijab}
+            src={occupant.avatar === "male" ? deskMale : deskFemale}
             alt={`${occupant.name} على المكتب ${seatNumber}`}
             width={560}
             height={560}

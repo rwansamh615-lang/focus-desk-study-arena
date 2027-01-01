@@ -141,7 +141,7 @@ export function RoomScene({
           </button>
         </div>
 
-        <div ref={gridRef} className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6 lg:gap-y-8">
+        <div ref={gridRef} className="grid grid-cols-2 items-end gap-x-3 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6 lg:gap-y-8">
           {visibleSeats.map((seatNumber) => {
             const seat = seatByNumber.get(seatNumber);
             const profile = seat ? profileById.get(seat.user_id) : undefined;
