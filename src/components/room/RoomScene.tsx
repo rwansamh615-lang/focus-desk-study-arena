@@ -116,7 +116,7 @@ export function RoomScene({
             >
               <ChevronLeft className="size-4" />
             </button>
-            {mySeatPage !== null && page !== mySeatPage && (
+            {mySeat !== null && mySeatPage !== null && page !== mySeatPage && (
               <button
                 type="button"
                 onClick={() => setPage(mySeatPage)}
