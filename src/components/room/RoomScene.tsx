@@ -21,6 +21,7 @@ import classroomWall from "@/assets/classroom-wall.webp";
 import { DeskSeat, type DeskOccupant } from "@/components/room/DeskSeat";
 import { Leaderboard } from "@/components/room/Leaderboard";
 import type { RoomBoardNote, RoomProfile, RoomSeat } from "@/hooks/use-room";
+import { BOARD_DUAS, DUA_ROTATE_MS, pickRotating, rotationSlot } from "@/lib/adhkar";
 import { firstEmptySeat, pageOfSeat, PAGE_COUNT, SEATS_PER_PAGE, seatsOnPage } from "@/lib/seat-grid";
 import { cn } from "@/lib/utils";
 import { playChime } from "@/lib/sounds";
@@ -49,20 +50,6 @@ interface TodoItem {
   text: string;
   done: boolean;
 }
-
-/** Fixed notes pinned under the students' notes. */
-const PINNED_NOTES = [
-  {
-    id: "dua-start",
-    author: "دعاء بدء المذاكرة",
-    text: "اللهم إني أسألك فهم النبيين وحفظ المرسلين والملائكة المقربين 🤲",
-  },
-  {
-    id: "dua-end",
-    author: "دعاء تثبيت الحفظ",
-    text: "اللهم إني أستودعك ما قرأت وما حفظت فردّه إليّ عند حاجتي إليه ✨",
-  },
-];
 
 function getBadge(totalSeconds: number): string {
   const hours = totalSeconds / 3600;
@@ -97,6 +84,18 @@ export function RoomScene({
   const gridRef = useRef<HTMLDivElement>(null);
 
   const [newNote, setNewNote] = useState("");
+
+  // The board's duas change on a timer; it starts only for students who have not asked for reduced motion.
+  const [duasRotating, setDuasRotating] = useState(false);
+  const [duaSlot, setDuaSlot] = useState(() => rotationSlot(now, DUA_ROTATE_MS));
+  useEffect(() => {
+    setDuasRotating(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  const liveDuaSlot = rotationSlot(now, DUA_ROTATE_MS);
+  useEffect(() => {
+    if (duasRotating) setDuaSlot(liveDuaSlot);
+  }, [duasRotating, liveDuaSlot]);
+  const boardDuas = pickRotating(BOARD_DUAS, duaSlot, 2);
 
   const [activeTool, setActiveTool] = useState<"none" | "pomo" | "todo" | "note">("none");
   const [pomoMinutes, setPomoMinutes] = useState(25);
@@ -243,7 +242,7 @@ export function RoomScene({
                   </span>
                 </div>
 
-                <ul className="mb-2.5 max-h-36 space-y-1.5 overflow-y-auto pe-1">
+                <ul className="mb-1.5 max-h-44 space-y-1.5 overflow-y-auto pe-1">
                   {boardNotes.map((note) => (
                     <li
                       key={note.id}
@@ -266,16 +265,26 @@ export function RoomScene({
                       )}
                     </li>
                   ))}
-                  {PINNED_NOTES.map((note) => (
+                  {boardDuas.map((dua) => (
                     <li
-                      key={note.id}
+                      key={dua.title}
+                      data-testid="board-dua"
                       className="rounded-lg bg-board-foreground/10 px-2.5 py-1.5 text-xs leading-relaxed"
                     >
-                      <span className="font-bold text-glow">{note.author}: </span>
-                      <span className="text-espresso-foreground">{note.text}</span>
+                      <span className="font-bold text-glow">{dua.title}: </span>
+                      <span className="text-espresso-foreground">{dua.text}</span>
                     </li>
                   ))}
                 </ul>
+
+                <button
+                  type="button"
+                  onClick={() => setDuasRotating((on) => !on)}
+                  className="mb-2.5 flex cursor-pointer items-center gap-1 text-[11px] font-bold text-board-foreground/75 hover:text-glow"
+                >
+                  {duasRotating ? <Pause className="size-3" /> : <Play className="size-3" />}
+                  {duasRotating ? "إيقاف تبديل الأدعية" : "تشغيل تبديل الأدعية"}
+                </button>
 
                 <form
                   onSubmit={(e) => {

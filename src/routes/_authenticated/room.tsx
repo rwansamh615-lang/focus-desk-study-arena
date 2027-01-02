@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { Crown, GraduationCap, LogOut } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { OwnerPanel } from "@/components/room/OwnerPanel";
@@ -35,6 +35,7 @@ import {
   type RoomProfile,
 } from "@/hooks/use-room";
 import { supabase } from "@/integrations/supabase/client";
+import { ADHKAR, DHIKR_EVERY_MS, pickRotating, rotationSlot } from "@/lib/adhkar";
 import { arabicError } from "@/lib/messages";
 import { getAudio, playChime, setAmbient, type Ambient } from "@/lib/sounds";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
@@ -262,6 +263,16 @@ function RoomPage() {
     );
     return () => window.clearTimeout(timer);
   }, [prayer]);
+
+  // A dhikr reminder for everyone who has the room open, at the same moment for all.
+  const dhikrSlot = rotationSlot(now, DHIKR_EVERY_MS);
+  const lastDhikrSlot = useRef(dhikrSlot);
+  useEffect(() => {
+    if (dhikrSlot <= lastDhikrSlot.current) return;
+    lastDhikrSlot.current = dhikrSlot;
+    const dhikr = pickRotating(ADHKAR, dhikrSlot)[0];
+    if (dhikr) toast("🤍 ذِكر", { description: dhikr, duration: 15_000 });
+  }, [dhikrSlot]);
 
   const takePrayerBreak = () => {
     setPrayerBreak(true);

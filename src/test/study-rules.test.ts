@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ADHKAR, BOARD_DUAS, DHIKR_EVERY_MS, DUA_ROTATE_MS, pickRotating, rotationSlot } from "@/lib/adhkar";
 import { FOCUS_GRACE_MS, hasExpired, isAway, secondsLeft } from "@/lib/focus-lock";
 import { formatDuration, hoursMinutesToSeconds, rankLeaderboard, splitHoursMinutes } from "@/lib/study";
 
@@ -66,5 +67,23 @@ describe("owner time adjustment", () => {
 
   it("shows a stored total as hours and minutes", () => {
     expect(splitHoursMinutes(9059)).toEqual({ hours: 2, minutes: 30 });
+  });
+});
+
+describe("board duas and dhikr reminders", () => {
+  it("changes the board duas every 5 minutes and sends a dhikr every 10", () => {
+    expect(DUA_ROTATE_MS).toBe(5 * 60_000);
+    expect(DHIKR_EVERY_MS).toBe(10 * 60_000);
+    expect(rotationSlot(DUA_ROTATE_MS - 1, DUA_ROTATE_MS)).toBe(0);
+    expect(rotationSlot(DUA_ROTATE_MS, DUA_ROTATE_MS)).toBe(1);
+  });
+
+  it("shows two different duas per period and moves on in the next one", () => {
+    const first = pickRotating(BOARD_DUAS, 0, 2);
+    const second = pickRotating(BOARD_DUAS, 1, 2);
+    expect(first).toHaveLength(2);
+    expect(first[0]).not.toBe(first[1]);
+    expect(second[0]).not.toBe(first[0]);
+    expect(pickRotating(ADHKAR, ADHKAR.length)[0]).toBe(ADHKAR[0]);
   });
 });

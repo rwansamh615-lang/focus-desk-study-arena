@@ -5,3 +5,4 @@
 - [x] Clear status bubble above each seated student
 - [x] Tidier room layout and owner controls (remove from desk, edit student, set or reset study time)
 - [x] Class board notes shared live for everyone; the owner can delete any note
+- [x] Board duas rotate every few minutes, and a dhikr reminder pops up periodically for everyone in the room
