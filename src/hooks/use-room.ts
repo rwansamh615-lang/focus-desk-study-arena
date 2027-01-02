@@ -64,6 +64,34 @@ export const profileQueryOptions = (userId: string) =>
     },
   });
 
+/** Whether this account is the room owner; the database decides, and re-checks on every owner action. */
+export const isAdminQueryOptions = (userId: string) =>
+  queryOptions({
+    queryKey: ["is-admin", userId],
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      if (error) throw error;
+      return data === true;
+    },
+    staleTime: 5 * 60_000,
+  });
+
+/** Owner's student list: the 50 students with the most study time matching the search. */
+export const studentsQueryOptions = (search: string) =>
+  queryOptions({
+    queryKey: ["room", "students", search],
+    queryFn: async (): Promise<RoomProfile[]> => {
+      let query = supabase.from("profiles").select(PROFILE_COLUMNS);
+      if (search !== "") query = query.ilike("display_name", "%" + search + "%");
+      const { data, error } = await query
+        .order("total_seconds", { ascending: false })
+        .order("id")
+        .limit(50);
+      if (error) throw error;
+      return data;
+    },
+  });
+
 /** Keeps the room live: seats being taken or freed, and profile changes (subject, totals). */
 export function useRoomRealtime(): void {
   const queryClient = useQueryClient();

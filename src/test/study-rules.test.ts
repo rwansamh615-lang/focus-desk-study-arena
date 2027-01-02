@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FOCUS_GRACE_MS, hasExpired, isAway, secondsLeft } from "@/lib/focus-lock";
-import { formatDuration, rankLeaderboard } from "@/lib/study";
+import { formatDuration, hoursMinutesToSeconds, rankLeaderboard, splitHoursMinutes } from "@/lib/study";
 
 describe("study timer", () => {
   it("shows time as HH:MM:SS", () => {
@@ -54,5 +54,17 @@ describe("focus lock", () => {
     expect(isAway("hidden", true)).toBe(true);
     expect(isAway("visible", false)).toBe(true);
     expect(isAway("visible", true)).toBe(false);
+  });
+});
+
+describe("owner time adjustment", () => {
+  it("turns hours and minutes into stored seconds", () => {
+    expect(hoursMinutesToSeconds(2, 30)).toBe(9000);
+    expect(hoursMinutesToSeconds(0, 0)).toBe(0);
+    expect(hoursMinutesToSeconds(-3, Number.NaN)).toBe(0);
+  });
+
+  it("shows a stored total as hours and minutes", () => {
+    expect(splitHoursMinutes(9059)).toEqual({ hours: 2, minutes: 30 });
   });
 });

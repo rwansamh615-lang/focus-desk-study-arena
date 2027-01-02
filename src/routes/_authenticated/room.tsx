@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { GraduationCap, LogOut } from "lucide-react";
+import { Crown, GraduationCap, LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { OwnerPanel } from "@/components/room/OwnerPanel";
 import { FocusWarning } from "@/components/room/FocusWarning";
 import { PrayerBanner } from "@/components/room/PrayerBanner";
 import { RoomScene } from "@/components/room/RoomScene";
@@ -24,24 +25,25 @@ import { Label } from "@/components/ui/label";
 import { useFocusLock } from "@/hooks/use-focus-lock";
 import { usePrayerAnnouncer } from "@/hooks/use-prayer";
 import {
+  isAdminQueryOptions,
   profileQueryOptions,
   roomQueryOptions,
   useNow,
   useRoomPulse,
   useRoomRealtime,
+  type RoomProfile,
 } from "@/hooks/use-room";
 import { supabase } from "@/integrations/supabase/client";
 import { arabicError } from "@/lib/messages";
 import { getAudio, playChime, setAmbient, type Ambient } from "@/lib/sounds";
 import { elapsedSeconds, formatDuration } from "@/lib/study";
 
-const OWNER_EMAIL = "rwansamh615@gmail.com";
-
 export const Route = createFileRoute("/_authenticated/room")({
   loader: async ({ context: { queryClient, user } }) => {
     await Promise.all([
       queryClient.ensureQueryData(roomQueryOptions),
       queryClient.ensureQueryData(profileQueryOptions(user.id)),
+      queryClient.ensureQueryData(isAdminQueryOptions(user.id)),
     ]);
   },
   component: RoomPage,
@@ -70,10 +72,9 @@ function RoomPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const isAdmin = user.email?.toLowerCase() === OWNER_EMAIL;
-
   const { data: room } = useSuspenseQuery(roomQueryOptions);
   const { data: me } = useSuspenseQuery(profileQueryOptions(user.id));
+  const { data: isAdmin } = useSuspenseQuery(isAdminQueryOptions(user.id));
 
   useRoomRealtime();
   const clockOffset = useRoomPulse();
@@ -93,6 +94,8 @@ function RoomPage() {
   const [prayer, setPrayer] = useState<{ nameAr: string; until: number } | null>(null);
   const [prayerBreak, setPrayerBreak] = useState(false);
   const [jumpToSeat, setJumpToSeat] = useState<number | null>(null);
+  const [ownerOpen, setOwnerOpen] = useState(false);
+  const [ownerStudent, setOwnerStudent] = useState<RoomProfile | null>(null);
 
   const mySeat = room.seats.find((s) => s.user_id === user.id) ?? null;
 
@@ -123,33 +126,11 @@ function RoomPage() {
 
   const leave = useMutation({
     mutationFn: async (endedAtIso?: string) => {
-      const { error } = await supabase.rpc("leave_seat", {
-        p_ended_at: endedAtIso ?? null,
-      });
+      const { error } = await supabase.rpc(
+        "leave_seat",
+        endedAtIso === undefined ? {} : { p_ended_at: endedAtIso },
+      );
       if (error) throw error;
-    },
-    onSettled: refresh,
-  });
-
-  const kickUser = useMutation({
-    mutationFn: async ({ targetId, name }: { targetId: string; name: string }) => {
-      const { error: rpcError } = await supabase.rpc("admin_kick_user" as never, {
-        p_target_user_id: targetId,
-      } as never);
-      if (rpcError) {
-        const { error: delError } = await supabase
-          .from("seats")
-          .delete()
-          .eq("user_id", targetId);
-        if (delError) throw delError;
-      }
-      return name;
-    },
-    onSuccess: (name) => {
-      toast.success("تم طرد " + name + " من المكتب بنجاح");
-    },
-    onError: (error) => {
-      toast.error(arabicError(error, "تعذّر طرد الطالب"));
     },
     onSettled: refresh,
   });
@@ -281,9 +262,9 @@ function RoomPage() {
   };
   return (
     <div className="flex h-dvh flex-col bg-floor text-espresso">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-espresso/15 bg-floor-deep/60 px-3 py-2 backdrop-blur-sm sm:px-6">
+      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-espresso px-3 py-2 text-espresso-foreground sm:px-6">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-espresso text-espresso-foreground">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-glow text-espresso">
             <GraduationCap className="size-4" />
           </div>
           <div className="min-w-0">
@@ -300,16 +281,32 @@ function RoomPage() {
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={signOut}
-          className="shrink-0 gap-1.5 text-xs text-espresso hover:bg-espresso/10"
-        >
-          <LogOut className="size-3.5" />
-          خروج
-        </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isAdmin && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setOwnerStudent(null);
+                setOwnerOpen(true);
+              }}
+              className="gap-1.5 bg-glow text-xs text-espresso hover:bg-glow/90"
+            >
+              <Crown className="size-3.5" />
+              لوحة المالكة
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={signOut}
+            className="gap-1.5 text-xs text-espresso-foreground hover:bg-espresso-foreground/10 hover:text-espresso-foreground"
+          >
+            <LogOut className="size-3.5" />
+            خروج
+          </Button>
+        </div>
       </header>
 
       {prayer !== null && (
@@ -332,7 +329,10 @@ function RoomPage() {
           jumpToSeat={jumpToSeat}
           onJumpHandled={() => setJumpToSeat(null)}
           isAdmin={isAdmin}
-          onKick={(targetId, name) => kickUser.mutate({ targetId, name })}
+          onManage={(targetId) => {
+            setOwnerStudent(room.profiles.find((p) => p.id === targetId) ?? null);
+            setOwnerOpen(true);
+          }}
           onOpenProfileEdit={openProfileModal}
         />
       </main>
@@ -419,6 +419,15 @@ function RoomPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {isAdmin && (
+        <OwnerPanel
+          open={ownerOpen}
+          onOpenChange={setOwnerOpen}
+          seats={room.seats}
+          initialStudent={ownerStudent}
+        />
+      )}
 
       {secondsLeft !== null && <FocusWarning secondsLeft={secondsLeft} />}
 

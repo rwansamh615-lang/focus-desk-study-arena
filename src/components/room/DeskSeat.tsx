@@ -1,3 +1,5 @@
+import { Crown } from "lucide-react";
+
 import deskEmpty from "@/assets/desk-empty.webp";
 import deskFemale from "@/assets/desk-female.webp";
 import deskMale from "@/assets/desk-male.webp";
@@ -22,7 +24,7 @@ interface DeskSeatProps {
   busy: boolean;
   onSit: (seatNumber: number) => void;
   isAdmin?: boolean;
-  onKick?: (userId: string, name: string) => void;
+  onManage?: ((userId: string) => void) | undefined;
 }
 
 export function DeskSeat({
@@ -33,59 +35,59 @@ export function DeskSeat({
   busy,
   onSit,
   isAdmin = false,
-  onKick,
+  onManage,
 }: DeskSeatProps) {
   if (occupant) {
     return (
-      <div
-        className="flex flex-col items-center relative"
-        data-testid={`desk-${seatNumber}`}
-      >
-        {isAdmin && !occupant.isMe && onKick && (
-          <button
-            type="button"
-            onClick={() => onKick(occupant.userId, occupant.name)}
-            title="طرد من المكتب"
-            className="mb-1 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow hover:opacity-90 cursor-pointer"
-          >
-            طرد ✕
-          </button>
-        )}
+      <div className="flex min-w-0 flex-col items-center" data-testid={`desk-${seatNumber}`}>
         {occupant.statusNote && (
-          <div className="relative z-10 mb-1 max-w-full">
-            <p className="truncate rounded-full border border-border bg-card px-2.5 py-0.5 text-[10px] font-bold text-card-foreground shadow-badge">
+          <div className="relative z-10 mb-1.5 max-w-full" data-testid={`bubble-${seatNumber}`}>
+            <p
+              dir="auto"
+              className="line-clamp-2 rounded-xl border-2 border-glow bg-card px-2 py-1 text-center text-[11px] leading-snug font-bold text-card-foreground shadow-badge sm:text-xs"
+            >
               {occupant.statusNote}
             </p>
+            <span
+              aria-hidden
+              className="absolute start-1/2 -bottom-1 size-2 -translate-x-1/2 rotate-45 border-e-2 border-b-2 border-glow bg-card rtl:translate-x-1/2"
+            />
           </div>
         )}
-        <div
-          className={cn(
-            "relative w-full max-w-[210px] rounded-full",
-            occupant.isMe && "animate-in zoom-in-95",
-          )}
-        >
+        <div className={cn("relative w-full max-w-[210px]", occupant.isMe && "animate-in zoom-in-95")}>
           {occupant.isMe && (
-            <div className="absolute inset-x-[12%] bottom-[6%] h-[18%] rounded-[50%] shadow-lamp aria-hidden" />
+            <div aria-hidden className="absolute inset-x-[12%] bottom-[6%] h-[18%] rounded-[50%] shadow-lamp" />
           )}
           <img
             src={occupant.avatar === "male" ? deskMale : deskFemale}
             alt={`${occupant.name} على المكتب ${seatNumber}`}
             width={560}
             height={560}
-            className="w-full h-auto object-contain"
+            className="relative h-auto w-full object-contain"
           />
         </div>
-        <div className="mt-1 text-center max-w-full px-1">
-          <p className="truncate text-xs font-bold text-espresso">
-            {occupant.name}
-          </p>
-          <p className="truncate text-[10px] text-espresso/75">
-            {occupant.subject}
-          </p>
-          <p className="font-mono text-[10px] text-espresso/60" dir="ltr">
+        <div
+          className={cn(
+            "-mt-1 w-full max-w-[170px] rounded-xl bg-espresso px-2 py-1.5 text-center text-espresso-foreground shadow-badge",
+            occupant.isMe && "ring-2 ring-glow",
+          )}
+        >
+          <p className="truncate text-xs font-bold">{occupant.name}</p>
+          <p className="truncate text-[11px] text-espresso-foreground/70">{occupant.subject}</p>
+          <p className="font-mono text-[11px] text-glow tabular-nums" dir="ltr">
             {formatDuration(elapsedSeconds(occupant.startedAt, now))}
           </p>
         </div>
+        {isAdmin && onManage && (
+          <button
+            type="button"
+            onClick={() => onManage(occupant.userId)}
+            className="mt-1.5 flex cursor-pointer items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-card-foreground shadow-badge transition-colors hover:bg-accent"
+          >
+            <Crown className="size-3 text-primary" />
+            إدارة
+          </button>
+        )}
       </div>
     );
   }
@@ -97,10 +99,8 @@ export function DeskSeat({
       onClick={() => onSit(seatNumber)}
       data-testid={`desk-${seatNumber}`}
       className={cn(
-        "group flex flex-col items-center rounded-2xl p-1 transition",
-        canSit && !busy
-          ? "cursor-pointer hover:scale-[1.02]"
-          : "cursor-default opacity-85",
+        "group flex min-w-0 flex-col items-center rounded-2xl p-1 transition outline-hidden focus-visible:ring-2 focus-visible:ring-glow",
+        canSit && !busy ? "cursor-pointer hover:scale-[1.03]" : "cursor-default opacity-80",
       )}
     >
       <div className="relative w-full max-w-[210px]">
@@ -109,10 +109,11 @@ export function DeskSeat({
           alt={`مكتب فارغ ${seatNumber}`}
           width={560}
           height={560}
-          className="w-full h-auto object-contain"
+          loading="lazy"
+          className="h-auto w-full object-contain"
         />
       </div>
-      <span className="mt-1 rounded-full bg-espresso/10 px-2.5 py-0.5 text-[10px] font-bold text-espresso/80">
+      <span className="-mt-1 rounded-full bg-espresso/60 px-2.5 py-0.5 text-[11px] font-bold text-espresso-foreground">
         مكتب {seatNumber}
       </span>
     </button>

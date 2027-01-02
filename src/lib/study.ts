@@ -60,3 +60,16 @@ export function rankLeaderboard(
     .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
+
+/** Owner sets a student's total as hours and minutes; stored as whole seconds. */
+export function hoursMinutesToSeconds(hours: number, minutes: number): number {
+  const h = Number.isFinite(hours) ? Math.max(0, Math.floor(hours)) : 0;
+  const m = Number.isFinite(minutes) ? Math.max(0, Math.floor(minutes)) : 0;
+  return h * 3600 + m * 60;
+}
+
+/** Splits a stored total into the whole hours and minutes the owner edits. */
+export function splitHoursMinutes(totalSeconds: number): { hours: number; minutes: number } {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  return { hours: Math.floor(s / 3600), minutes: Math.floor((s % 3600) / 60) };
+}

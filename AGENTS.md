@@ -37,3 +37,4 @@ use the editor.
 - Sounds are synthesised with Web Audio in `src/lib/sounds.ts`; no audio files. Why: nothing to download, and the alarm is scheduled ahead so it plays in a hidden tab.
 - `src/components/room/RoomScene.tsx` is presentational (props in, no data fetching); data and realtime live in `src/hooks/use-room.ts`.
 - The interface is Arabic and right-to-left (`<html lang="ar" dir="rtl">`): write new copy in Arabic, use logical utilities (`start`/`end`, `text-start`) instead of left/right, and pass English service errors through `arabicError` in `src/lib/messages.ts`. Why: one language, no mirrored-layout bugs.
+- The owner role lives in `public.user_roles` and is checked with `has_role()`; owner actions go through the `admin_*` database functions, which re-check the role, and the UI reads it via `isAdminQueryOptions`. Why: no hard-coded emails, and a student cannot grant themselves owner powers.

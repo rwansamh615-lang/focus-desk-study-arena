@@ -111,14 +111,57 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      admin_kick_user: {
+        Args: { p_target_user_id: string }
+        Returns: undefined
+      }
+      admin_set_total_seconds: {
+        Args: { p_seconds: number; p_target_user_id: string }
+        Returns: undefined
+      }
+      admin_update_profile: {
+        Args: {
+          p_display_name: string
+          p_status_note: string
+          p_subject: string
+          p_target_user_id: string
+        }
+        Returns: undefined
+      }
       finish_seat: {
         Args: { p_end: string; p_user: string }
         Returns: undefined
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
       }
       leave_seat: { Args: { p_ended_at?: string }; Returns: undefined }
       reap_stale_seats: { Args: Record<PropertyKey, never>; Returns: undefined }
@@ -126,7 +169,7 @@ export type Database = {
       take_seat: { Args: { p_seat: number }; Returns: undefined }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -253,6 +296,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const

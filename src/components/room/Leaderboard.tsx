@@ -11,7 +11,7 @@ export function Leaderboard({ entries, currentUserId }: { entries: BoardEntry[];
   return (
     <section
       aria-label="لوحة أفضل 10"
-      className="w-[205px] rounded-xl border-4 border-floor-deep bg-board p-2 font-mono text-board-foreground shadow-badge sm:w-[270px] sm:p-3"
+      className="w-full rounded-xl border-4 border-floor-deep bg-board p-3 font-mono text-board-foreground shadow-badge"
     >
       <header className="mb-1.5 flex items-center justify-between gap-2 border-b border-board-foreground/25 pb-1.5">
         <h2 className="led-text font-mono text-[11px] font-bold sm:text-xs">
@@ -29,7 +29,7 @@ export function Leaderboard({ entries, currentUserId }: { entries: BoardEntry[];
             <li
               key={entry?.id ?? `empty-${i}`}
               className={cn(
-                "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-1.5 rounded px-1 text-[10.5px] leading-[17px] sm:text-xs sm:leading-5",
+                "grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 text-xs leading-5",
                 entry?.id === currentUserId && "bg-board-foreground/15",
                 !entry && "opacity-35",
               )}
