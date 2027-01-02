@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { useFocusLock } from "@/hooks/use-focus-lock";
 import { usePrayerAnnouncer } from "@/hooks/use-prayer";
 import {
+  boardNotesQueryOptions,
   isAdminQueryOptions,
   profileQueryOptions,
   roomQueryOptions,
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/_authenticated/room")({
       queryClient.ensureQueryData(roomQueryOptions),
       queryClient.ensureQueryData(profileQueryOptions(user.id)),
       queryClient.ensureQueryData(isAdminQueryOptions(user.id)),
+      queryClient.ensureQueryData(boardNotesQueryOptions),
     ]);
   },
   component: RoomPage,
@@ -75,6 +77,7 @@ function RoomPage() {
   const { data: room } = useSuspenseQuery(roomQueryOptions);
   const { data: me } = useSuspenseQuery(profileQueryOptions(user.id));
   const { data: isAdmin } = useSuspenseQuery(isAdminQueryOptions(user.id));
+  const { data: boardNotes } = useSuspenseQuery(boardNotesQueryOptions);
 
   useRoomRealtime();
   const clockOffset = useRoomPulse();
@@ -131,6 +134,31 @@ function RoomPage() {
         endedAtIso === undefined ? {} : { p_ended_at: endedAtIso },
       );
       if (error) throw error;
+    },
+    onSettled: refresh,
+  });
+
+  const addNote = useMutation({
+    mutationFn: async (text: string) => {
+      const { error } = await supabase.from("board_notes").insert({ body: text, user_id: user.id });
+      if (error) throw error;
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر تعليق النوتة على السبورة"));
+    },
+    onSettled: refresh,
+  });
+
+  const deleteNote = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("board_notes").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("تم مسح النوتة من السبورة");
+    },
+    onError: (error) => {
+      toast.error(arabicError(error, "تعذّر مسح النوتة"));
     },
     onSettled: refresh,
   });
@@ -334,6 +362,9 @@ function RoomPage() {
             setOwnerOpen(true);
           }}
           onOpenProfileEdit={openProfileModal}
+          boardNotes={boardNotes}
+          onAddNote={(text) => addNote.mutate(text)}
+          onDeleteNote={(id) => deleteNote.mutate(id)}
         />
       </main>
 

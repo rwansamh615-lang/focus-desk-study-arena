@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import classroomWall from "@/assets/classroom-wall.webp";
 import { DeskSeat, type DeskOccupant } from "@/components/room/DeskSeat";
 import { Leaderboard } from "@/components/room/Leaderboard";
-import type { RoomProfile, RoomSeat } from "@/hooks/use-room";
+import type { RoomBoardNote, RoomProfile, RoomSeat } from "@/hooks/use-room";
 import { firstEmptySeat, pageOfSeat, PAGE_COUNT, SEATS_PER_PAGE, seatsOnPage } from "@/lib/seat-grid";
 import { cn } from "@/lib/utils";
 import { playChime } from "@/lib/sounds";
@@ -38,12 +38,10 @@ interface RoomSceneProps {
   isAdmin?: boolean;
   onManage?: ((userId: string) => void) | undefined;
   onOpenProfileEdit?: (() => void) | undefined;
-}
-
-interface BoardNote {
-  id: string;
-  author: string;
-  text: string;
+  /** Notes every student sees on the class board, newest first. */
+  boardNotes: RoomBoardNote[];
+  onAddNote: (text: string) => void;
+  onDeleteNote: (id: string) => void;
 }
 
 interface TodoItem {
@@ -52,7 +50,8 @@ interface TodoItem {
   done: boolean;
 }
 
-const DEFAULT_NOTES: BoardNote[] = [
+/** Fixed notes pinned under the students' notes. */
+const PINNED_NOTES = [
   {
     id: "dua-start",
     author: "دعاء بدء المذاكرة",
@@ -90,18 +89,13 @@ export function RoomScene({
   isAdmin = false,
   onManage,
   onOpenProfileEdit,
+  boardNotes,
+  onAddNote,
+  onDeleteNote,
 }: RoomSceneProps) {
   const [page, setPage] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const [boardNotes, setBoardNotes] = useState<BoardNote[]>(() => {
-    try {
-      const saved = localStorage.getItem("study_arena_board_notes");
-      return saved ? JSON.parse(saved) : DEFAULT_NOTES;
-    } catch {
-      return DEFAULT_NOTES;
-    }
-  });
   const [newNote, setNewNote] = useState("");
 
   const [activeTool, setActiveTool] = useState<"none" | "pomo" | "todo" | "note">("none");
@@ -126,12 +120,6 @@ export function RoomScene({
       return "";
     }
   });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("study_arena_board_notes", JSON.stringify(boardNotes));
-    } catch {}
-  }, [boardNotes]);
 
   useEffect(() => {
     try {
@@ -178,17 +166,8 @@ export function RoomScene({
   const addBoardNote = () => {
     const clean = newNote.trim();
     if (!clean) return;
-    const item: BoardNote = {
-      id: Date.now().toString(),
-      author: myProfile?.display_name ?? "طالب",
-      text: clean.slice(0, 120),
-    };
-    setBoardNotes((prev) => [item, ...prev].slice(0, 6));
+    onAddNote(clean.slice(0, 120));
     setNewNote("");
-  };
-
-  const removeBoardNote = (id: string) => {
-    setBoardNotes((prev) => prev.filter((n) => n.id !== id));
   };
 
   const addTodo = () => {
@@ -270,14 +249,14 @@ export function RoomScene({
                       key={note.id}
                       className="flex items-start justify-between gap-2 rounded-lg bg-board-foreground/10 px-2.5 py-1.5 text-xs leading-relaxed"
                     >
-                      <p className="min-w-0">
+                      <p className="min-w-0 wrap-anywhere" dir="auto">
                         <span className="font-bold text-glow">{note.author}: </span>
                         <span className="text-espresso-foreground">{note.text}</span>
                       </p>
-                      {isAdmin && (
+                      {(isAdmin || note.userId === currentUserId) && (
                         <button
                           type="button"
-                          onClick={() => removeBoardNote(note.id)}
+                          onClick={() => onDeleteNote(note.id)}
                           aria-label="مسح من السبورة"
                           title="مسح من السبورة"
                           className="shrink-0 cursor-pointer text-board-foreground/60 hover:text-destructive-foreground"
@@ -285,6 +264,15 @@ export function RoomScene({
                           <Trash2 className="size-3.5" />
                         </button>
                       )}
+                    </li>
+                  ))}
+                  {PINNED_NOTES.map((note) => (
+                    <li
+                      key={note.id}
+                      className="rounded-lg bg-board-foreground/10 px-2.5 py-1.5 text-xs leading-relaxed"
+                    >
+                      <span className="font-bold text-glow">{note.author}: </span>
+                      <span className="text-espresso-foreground">{note.text}</span>
                     </li>
                   ))}
                 </ul>

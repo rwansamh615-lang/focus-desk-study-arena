@@ -64,6 +64,33 @@ export const profileQueryOptions = (userId: string) =>
     },
   });
 
+export interface RoomBoardNote {
+  id: string;
+  userId: string;
+  author: string;
+  text: string;
+}
+
+/** The class board: the 30 newest notes, shared by everyone in the room. */
+export const boardNotesQueryOptions = queryOptions({
+  queryKey: ["room", "board"],
+  queryFn: async (): Promise<RoomBoardNote[]> => {
+    const { data, error } = await supabase
+      .from("board_notes")
+      .select("id,user_id,body,profiles(display_name)")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .limit(30);
+    if (error) throw error;
+    return data.map((n) => ({
+      id: n.id,
+      userId: n.user_id,
+      author: n.profiles?.display_name ?? "طالب",
+      text: n.body,
+    }));
+  },
+});
+
 /** Whether this account is the room owner; the database decides, and re-checks on every owner action. */
 export const isAdminQueryOptions = (userId: string) =>
   queryOptions({
@@ -111,6 +138,8 @@ export function useRoomRealtime(): void {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "seats" }, refresh)
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "seats" }, refresh)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, refresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "board_notes" }, refresh)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "board_notes" }, refresh)
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         if (joined) refresh(); // reconnect: missed changes are not replayed

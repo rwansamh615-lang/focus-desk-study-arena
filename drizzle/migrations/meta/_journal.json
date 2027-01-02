@@ -15,6 +15,13 @@
       "when": 1798865121971,
       "tag": "0001_owner_admin_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798865481290,
+      "tag": "0002_shared_board_notes",
+      "breakpoints": true
     }
   ]
 }
